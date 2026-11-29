@@ -143,7 +143,11 @@
           </div>
           <div id="adminSlotGrid" class="slot-grid"></div>
         </div>
-        <h3 style="margin-top:16px;">All Appointments</h3>
+                <h3 style="margin-top:16px;">All Appointments</h3>
+        <div class="search-bar">
+          <input type="date" id="adminBookingFilterDate" onchange="loadAdminData()" />
+          <button class="btn-warning" style="white-space:nowrap;" onclick="document.getElementById('adminBookingFilterDate').value=''; loadAdminData();">All Dates</button>
+        </div>
         <div id="adminBookingsList">Loading...</div>
       </div>
     </div>
@@ -476,20 +480,28 @@
       });
     }
 
-        async function loadDoctorBookings() {
+            async function loadDoctorBookings() {
       const box = document.getElementById('doctorBookings');
-      const filterDate = document.getElementById('docBookingFilterDate').value;
-      const snap = await getDocs(query(collection(db, 'appointments'), where('doctorId', '==', window.currentDoctorId)));
-      let list = [];
-      snap.forEach(b => list.push({ id: b.id, ...b.data() }));
-      if (filterDate) list = list.filter(bk => bk.date === filterDate);
+      const filterEl = document.getElementById('docBookingFilterDate');
+      const filterDate = filterEl ? filterEl.value.trim() : '';
+      box.innerHTML = 'Loading...';
+      try {
+        const snap = await getDocs(query(collection(db, 'appointments'), where('doctorId', '==', window.currentDoctorId)));
+        let list = [];
+        snap.forEach(b => list.push({ id: b.id, ...b.data() }));
+        if (filterDate) {
+          list = list.filter(bk => (bk.date || '').trim() === filterDate);
+        }
 
-      box.innerHTML = list.length === 0 ? `<p>${filterDate ? filterDate + ' ke liye koi appointment nahi hai.' : 'Koi appointment nahi hai.'}</p>` : '';
-      list.forEach(bk => {
-        const token = bk.id.slice(-5).toUpperCase();
-        const msg = `Namaste ${bk.patientName}, aapka ${bk.doctorName} ke saath ${bk.date} (${bk.timeSlot || ''}) ka appointment (Token #${token}) status ab *${bk.status}* hai.`;
-        box.innerHTML += `<div class="card"><strong>Patient: ${bk.patientName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span><p>Date: ${bk.date} ${bk.timeSlot ? '• Time: <b>' + bk.timeSlot + '</b>' : ''}</p><div class="btn-row"><button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','doctor')">Complete</button><button class="btn-danger" onclick="updateBookingStatus('${bk.id}','Cancelled','doctor')">Cancel</button><a class="btn-wa" target="_blank" href="${makeWaLink(bk.patientPhone, msg)}">WhatsApp Patient</a></div></div>`;
-      });
+        box.innerHTML = list.length === 0 ? `<p>${filterDate ? filterDate + ' ke liye koi appointment nahi hai.' : 'Koi appointment nahi hai.'}</p>` : '';
+        list.forEach(bk => {
+          const token = bk.id.slice(-5).toUpperCase();
+          const msg = `Namaste ${bk.patientName}, aapka ${bk.doctorName} ke saath ${bk.date} (${bk.timeSlot || ''}) ka appointment (Token #${token}) status ab *${bk.status}* hai.`;
+          box.innerHTML += `<div class="card"><strong>Patient: ${bk.patientName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span><p>Date: ${bk.date} ${bk.timeSlot ? '• Time: <b>' + bk.timeSlot + '</b>' : ''}</p><div class="btn-row"><button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','doctor')">Complete</button><button class="btn-danger" onclick="updateBookingStatus('${bk.id}','Cancelled','doctor')">Cancel</button><a class="btn-wa" target="_blank" href="${makeWaLink(bk.patientPhone, msg)}">WhatsApp Patient</a></div></div>`;
+        });
+      } catch (err) {
+        box.innerHTML = `<p style="color:#dc2626;">Error: ${err.message}</p>`;
+      }
     }
 
     window.toggleApprove = async function(id, st) { await updateDoc(doc(db, 'users', id), { approved: !st }); loadAdminData(); };
@@ -510,13 +522,21 @@
       if (!dSnap.empty) renderAdminSlotGrid();
 
       const bBox = document.getElementById('adminBookingsList');
+      const adminFilterEl = document.getElementById('adminBookingFilterDate');
+      const adminFilterDate = adminFilterEl ? adminFilterEl.value.trim() : '';
+      bBox.innerHTML = 'Loading...';
       const bSnap = await getDocs(collection(db, 'appointments'));
-      bBox.innerHTML = bSnap.empty ? '<p>Koi appointment nahi hai.</p>' : '';
-      bSnap.forEach(b => {
-        const bk = b.data();
-        const token = b.id.slice(-5).toUpperCase();
+      let bList = [];
+      bSnap.forEach(b => bList.push({ id: b.id, ...b.data() }));
+      if (adminFilterDate) {
+        bList = bList.filter(bk => (bk.date || '').trim() === adminFilterDate);
+      }
+
+      bBox.innerHTML = bList.length === 0 ? `<p>${adminFilterDate ? adminFilterDate + ' ke liye koi appointment nahi hai.' : 'Koi appointment nahi hai.'}</p>` : '';
+      bList.forEach(bk => {
+        const token = bk.id.slice(-5).toUpperCase();
         const msg = `Namaste ${bk.patientName}, aapka ${bk.doctorName} ke saath ${bk.date} (${bk.timeSlot || ''}) ka appointment (Token #${token}) status *${bk.status}* hai.`;
-        bBox.innerHTML += `<div class="card"><strong>${bk.patientName}</strong> → ${bk.doctorName} ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span><p>Date: ${bk.date} ${bk.timeSlot ? '(' + bk.timeSlot + ')' : ''}</p><div class="btn-row"><button class="btn-success" onclick="updateBookingStatus('${b.id}','Completed','admin')">Complete</button><button class="btn-danger" onclick="updateBookingStatus('${b.id}','Cancelled','admin')">Cancel</button><a class="btn-wa" target="_blank" href="${makeWaLink(bk.patientPhone, msg)}">WhatsApp</a></div></div>`;
+        bBox.innerHTML += `<div class="card"><strong>${bk.patientName}</strong> → ${bk.doctorName} ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span><p>Date: ${bk.date} ${bk.timeSlot ? '(' + bk.timeSlot + ')' : ''}</p><div class="btn-row"><button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','admin')">Complete</button><button class="btn-danger" onclick="updateBookingStatus('${bk.id}','Cancelled','admin')">Cancel</button><a class="btn-wa" target="_blank" href="${makeWaLink(bk.patientPhone, msg)}">WhatsApp</a></div></div>`;
       });
     }
 
