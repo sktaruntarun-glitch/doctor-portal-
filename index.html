@@ -119,16 +119,33 @@
           <div id="doctorProfileCard"></div>
           <button class="btn-edit" onclick="toggleEditProfile()">Edit Profile</button>
         </div>
-        <div id="doctorEditBox" class="card hidden">
+                <div id="doctorEditBox" class="card hidden">
           <h3>Profile Update Karein</h3>
-          <input type="text" id="editExperience" placeholder="Experience (e.g. 15 Years)" />
+          <label>Doctor ka Naam:</label>
+          <input type="text" id="editName" placeholder="Doctor Name" />
+          <label>WhatsApp Mobile No. (10 digits):</label>
+          <input type="tel" id="editPhone" placeholder="Mobile Number" maxlength="10" />
+          <label>Degree / Specialization:</label>
+          <input type="text" id="editSpecialization" placeholder="e.g. DHMS, MBBS" />
+          <label>Experience:</label>
+          <input type="text" id="editExperience" placeholder="e.g. 45yrs" />
+          <label>Clinic ka Naam:</label>
+          <input type="text" id="editClinicName" placeholder="Clinic Name" />
+          <label>Clinic Address:</label>
           <input type="text" id="editAddress" placeholder="Clinic Address" />
+          <label>Google Maps Link:</label>
           <input type="url" id="editMapLink" placeholder="Google Maps Link" />
-          <input type="url" id="editPhotoUrl" placeholder="Doctor Photo URL (imgbb link)" />
+          <label>Doctor Photo URL (imgbb link):</label>
+          <input type="url" id="editPhotoUrl" placeholder="Doctor Photo URL" />
+          <label>Registration No.:</label>
+          <input type="text" id="editRegNumber" placeholder="Registration No." />
+          <label>Consultation Fee (₹):</label>
+          <input type="number" id="editFee" placeholder="Fee (₹)" />
           <div class="btn-row">
             <button class="btn-primary" style="flex:1; margin:0;" onclick="updateDoctorProfile()">Save Karein</button>
             <button class="btn-danger" style="padding:12px;" onclick="toggleEditProfile()">Cancel</button>
           </div>
+        </div>
         </div>
         <div class="card">
           <h3>24-Hour Time Slot Control (15-Min)</h3>
@@ -310,10 +327,17 @@
         document.getElementById('doctorDashboard').classList.remove('hidden');
         document.getElementById('doctorPendingAlert').classList.toggle('hidden', !!d.approved);
         document.getElementById('doctorProfileCard').innerHTML = renderDoctorCardHeader(d);
-        document.getElementById('editExperience').value = d.experience || '';
-        document.getElementById('editAddress').value = d.clinicAddress || '';
-        document.getElementById('editMapLink').value = d.mapLink || '';
-        document.getElementById('editPhotoUrl').value = d.photoUrl || '';
+             document.getElementById('editName').value = d.name || '';
+     document.getElementById('editPhone').value = d.phone || '';
+     document.getElementById('editSpecialization').value = d.specialization || '';
+     document.getElementById('editExperience').value = d.experience || '';
+     document.getElementById('editClinicName').value = d.clinicName || '';
+     document.getElementById('editAddress').value = d.clinicAddress || '';
+     document.getElementById('editMapLink').value = d.mapLink || '';
+     document.getElementById('editPhotoUrl').value = d.photoUrl || '';
+     document.getElementById('editRegNumber').value = d.regNumber || '';
+     document.getElementById('editFee').value = d.fee || '';
+
         const dt = document.getElementById('docManageDate');
         if (!dt.value) dt.value = todayStr();
         const bdt = document.getElementById('docBookingFilterDate');
@@ -330,17 +354,42 @@
       }
     });
 
-    window.updateDoctorProfile = async function() {
+        window.updateDoctorProfile = async function() {
+      const name = document.getElementById('editName').value.trim();
+      const phone = document.getElementById('editPhone').value.trim();
+      const specialization = document.getElementById('editSpecialization').value.trim();
       const experience = document.getElementById('editExperience').value.trim();
+      const clinicName = document.getElementById('editClinicName').value.trim();
       const clinicAddress = document.getElementById('editAddress').value.trim();
       const mapLink = document.getElementById('editMapLink').value.trim();
       const photoUrl = document.getElementById('editPhotoUrl').value.trim();
-      await updateDoc(doc(db, 'users', window.currentDoctorId), { experience, clinicAddress, mapLink, photoUrl });
-      currentUserData = { ...currentUserData, experience, clinicAddress, mapLink, photoUrl };
-      document.getElementById('doctorProfileCard').innerHTML = renderDoctorCardHeader(currentUserData);
-      document.getElementById('doctorEditBox').classList.add('hidden');
-      alert('Profile update ho gaya!');
+      const regNumber = document.getElementById('editRegNumber').value.trim();
+      const fee = document.getElementById('editFee').value.trim();
+
+      if (!name || phone.length < 10 || !specialization || !clinicName || !clinicAddress || !regNumber || !fee) {
+        alert('Kripya saari zaroori details sahi se bharein.');
+        return;
+      }
+
+      try {
+        await updateDoc(doc(db, 'users', currentDoctorId), {
+          name, phone, specialization, experience, clinicName,
+          clinicAddress, mapLink, photoUrl, regNumber, fee
+        });
+        currentUserData = {
+          ...currentUserData,
+          name, phone, specialization, experience, clinicName,
+          clinicAddress, mapLink, photoUrl, regNumber, fee
+        };
+        document.getElementById('welcomeName').innerText = name;
+        document.getElementById('doctorProfileCard').innerHTML = renderDoctorCardHeader(currentUserData);
+        toggleEditProfile();
+        alert('Profile safaltapoorvak update ho gaya!');
+      } catch (e) {
+        alert('Error: ' + e.message);
+      }
     };
+
 
     async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
       const grid = document.getElementById(gridElId);
