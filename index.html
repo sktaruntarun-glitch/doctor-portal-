@@ -146,11 +146,12 @@
           <div id="adminSlotGrid" class="slot-grid"></div>
         </div>
                 <h3 style="margin-top:16px;">All Appointments</h3>
-                <div class="search-bar">
-          <input type="date" id="adminBookingFilterDate" oninput="loadAdminData()" onchange="loadAdminData()" />
-          <button class="btn-primary" style="width:auto; margin:0; padding:8px 12px; font-size:12px;" onclick="loadAdminData()">Filter</button>
-          <button class="btn-warning" style="white-space:nowrap;" onclick="document.getElementById('adminBookingFilterDate').value=''; loadAdminData();">All Dates</button>
+                        <div class="search-bar">
+          <input type="date" id="adminBookingFilterDate" oninput="loadAdminBookings()" onchange="loadAdminBookings()" />
+          <button class="btn-primary" style="width:auto; margin:0; padding:8px 12px; font-size:12px;" onclick="loadAdminBookings()">Filter</button>
+          <button class="btn-warning" style="white-space:nowrap;" onclick="document.getElementById('adminBookingFilterDate').value=''; loadAdminBookings();">All Dates</button>
         </div>
+
 
         <div id="adminBookingsList">Loading...</div>
       </div>
@@ -513,7 +514,6 @@
 
     window.toggleApprove = async function(id, st) { await updateDoc(doc(db, 'users', id), { approved: !st }); loadAdminData(); };
     window.delDoc = async function(id, name) { if (confirm(`${name} ko delete karein?`)) { await deleteDoc(doc(db, 'users', id)); loadAdminData(); } };
-
     window.loadAdminData = async function() {
       const dBox = document.getElementById('adminDoctorsList');
       const dSel = document.getElementById('adminDocSelect');
@@ -527,27 +527,36 @@
         dSel.innerHTML += `<option value="${d.id}">${i.name} (${i.clinicName})</option>`;
       });
       if (!dSnap.empty) renderAdminSlotGrid();
+      loadAdminBookings();
+    };
 
+    window.loadAdminBookings = async function() {
       const bBox = document.getElementById('adminBookingsList');
       const adminFilterEl = document.getElementById('adminBookingFilterDate');
       const adminFilterDate = adminFilterEl ? adminFilterEl.value.trim() : '';
       bBox.innerHTML = 'Loading...';
-      const bSnap = await getDocs(collection(db, 'appointments'));
-      let bList = [];
-      bSnap.forEach(b => bList.push({ id: b.id, ...b.data() }));
-      if (adminFilterDate) {
-        bList = bList.filter(bk => (bk.date || '').trim() === adminFilterDate);
-      }
+      try {
+        const bSnap = await getDocs(collection(db, 'appointments'));
+        let bList = [];
+        bSnap.forEach(b => bList.push({ id: b.id, ...b.data() }));
+        if (adminFilterDate) {
+          bList = bList.filter(bk => (bk.date || '').trim() === adminFilterDate);
+        }
 
-      bBox.innerHTML = bList.length === 0 ? `<p>${adminFilterDate ? adminFilterDate + ' ke liye koi appointment nahi hai.' : 'Koi appointment nahi hai.'}</p>` : '';
-      bList.forEach(bk => {
-        const token = bk.id.slice(-5).toUpperCase();
-        const msg = `Namaste ${bk.patientName}, aapka ${bk.doctorName} ke saath ${bk.date} (${bk.timeSlot || ''}) ka appointment (Token #${token}) status *${bk.status}* hai.`;
-        bBox.innerHTML += `<div class="card"><strong>${bk.patientName}</strong> → ${bk.doctorName} ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span><p>Date: ${bk.date} ${bk.timeSlot ? '(' + bk.timeSlot + ')' : ''}</p><div class="btn-row"><button class="btn-success" onclick="updateBookingStatus('${b.id}','Completed','admin')">Complete</button><button class="btn-danger" onclick="updateBookingStatus('${b.id}','Cancelled','admin')">Cancel</button><a class="btn-wa" target="_blank" href="${makeWaLink(bk.patientPhone, msg)}">WhatsApp</a></div></div>`;
-      });
+        bBox.innerHTML = bList.length === 0 ? `<p>${adminFilterDate ? adminFilterDate + ' ke liye koi appointment nahi hai.' : 'Koi appointment nahi hai.'}</p>` : '';
+        bList.forEach(bk => {
+          const token = bk.id.slice(-5).toUpperCase();
+          const msg = `Namaste ${bk.patientName}, aapka ${bk.doctorName} ke saath ${bk.date} (${bk.timeSlot || ''}) ka appointment (Token #${token}) status *${bk.status}* hai.`;
+          bBox.innerHTML += `<div class="card"><strong>${bk.patientName}</strong> → ${bk.doctorName} ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span><p>Date: ${bk.date} ${bk.timeSlot ? '(' + bk.timeSlot + ')' : ''}</p><div class="btn-row"><button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','admin')">Complete</button><button class="btn-danger" onclick="updateBookingStatus('${bk.id}','Cancelled','admin')">Cancel</button><a class="btn-wa" target="_blank" href="${makeWaLink(bk.patientPhone, msg)}">WhatsApp</a></div></div>`;
+        });
+      } catch (err) {
+        bBox.innerHTML = `<p style="color:#dc2626;">Error: ${err.message}</p>`;
+      }
     };
 
     window.logoutUser = async () => { await signOut(auth); location.reload(); };
   </script>
 </body>
 </html>
+
+    
