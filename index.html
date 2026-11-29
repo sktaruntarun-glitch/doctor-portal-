@@ -123,10 +123,12 @@
           <div id="doctorSlotGrid" class="slot-grid"></div>
         </div>
                 <h3>Patient Appointments (Status & WhatsApp)</h3>
-        <div class="search-bar">
-          <input type="date" id="docBookingFilterDate" onchange="loadDoctorBookings()" />
+                <div class="search-bar">
+          <input type="date" id="docBookingFilterDate" oninput="loadDoctorBookings()" onchange="loadDoctorBookings()" />
+          <button class="btn-primary" style="width:auto; margin:0; padding:8px 12px; font-size:12px;" onclick="loadDoctorBookings()">Filter</button>
           <button class="btn-warning" style="white-space:nowrap;" onclick="document.getElementById('docBookingFilterDate').value=''; loadDoctorBookings();">All Dates</button>
         </div>
+
         <div id="doctorBookings">Loading...</div>
       </div>
 
@@ -144,10 +146,12 @@
           <div id="adminSlotGrid" class="slot-grid"></div>
         </div>
                 <h3 style="margin-top:16px;">All Appointments</h3>
-        <div class="search-bar">
-          <input type="date" id="adminBookingFilterDate" onchange="loadAdminData()" />
+                <div class="search-bar">
+          <input type="date" id="adminBookingFilterDate" oninput="loadAdminData()" onchange="loadAdminData()" />
+          <button class="btn-primary" style="width:auto; margin:0; padding:8px 12px; font-size:12px;" onclick="loadAdminData()">Filter</button>
           <button class="btn-warning" style="white-space:nowrap;" onclick="document.getElementById('adminBookingFilterDate').value=''; loadAdminData();">All Dates</button>
         </div>
+
         <div id="adminBookingsList">Loading...</div>
       </div>
     </div>
@@ -299,8 +303,11 @@
         document.getElementById('adminDashboard').classList.remove('hidden');
         const adt = document.getElementById('adminManageDate');
         if (!adt.value) adt.value = todayStr();
+        const abdt = document.getElementById('adminBookingFilterDate');
+        if (!abdt.value) abdt.value = todayStr();
         loadAdminData();
       }
+
     });
     window.updateDoctorProfile = async function() {
       const clinicAddress = document.getElementById('editAddress').value.trim();
@@ -480,7 +487,7 @@
       });
     }
 
-            async function loadDoctorBookings() {
+        window.loadDoctorBookings = async function() {
       const box = document.getElementById('doctorBookings');
       const filterEl = document.getElementById('docBookingFilterDate');
       const filterDate = filterEl ? filterEl.value.trim() : '';
@@ -502,12 +509,12 @@
       } catch (err) {
         box.innerHTML = `<p style="color:#dc2626;">Error: ${err.message}</p>`;
       }
-    }
+    };
 
     window.toggleApprove = async function(id, st) { await updateDoc(doc(db, 'users', id), { approved: !st }); loadAdminData(); };
     window.delDoc = async function(id, name) { if (confirm(`${name} ko delete karein?`)) { await deleteDoc(doc(db, 'users', id)); loadAdminData(); } };
 
-    async function loadAdminData() {
+    window.loadAdminData = async function() {
       const dBox = document.getElementById('adminDoctorsList');
       const dSel = document.getElementById('adminDocSelect');
       const dSnap = await getDocs(query(collection(db, 'users'), where('role', '==', 'doctor')));
@@ -536,9 +543,9 @@
       bList.forEach(bk => {
         const token = bk.id.slice(-5).toUpperCase();
         const msg = `Namaste ${bk.patientName}, aapka ${bk.doctorName} ke saath ${bk.date} (${bk.timeSlot || ''}) ka appointment (Token #${token}) status *${bk.status}* hai.`;
-        bBox.innerHTML += `<div class="card"><strong>${bk.patientName}</strong> → ${bk.doctorName} ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span><p>Date: ${bk.date} ${bk.timeSlot ? '(' + bk.timeSlot + ')' : ''}</p><div class="btn-row"><button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','admin')">Complete</button><button class="btn-danger" onclick="updateBookingStatus('${bk.id}','Cancelled','admin')">Cancel</button><a class="btn-wa" target="_blank" href="${makeWaLink(bk.patientPhone, msg)}">WhatsApp</a></div></div>`;
+        bBox.innerHTML += `<div class="card"><strong>${bk.patientName}</strong> → ${bk.doctorName} ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span><p>Date: ${bk.date} ${bk.timeSlot ? '(' + bk.timeSlot + ')' : ''}</p><div class="btn-row"><button class="btn-success" onclick="updateBookingStatus('${b.id}','Completed','admin')">Complete</button><button class="btn-danger" onclick="updateBookingStatus('${b.id}','Cancelled','admin')">Cancel</button><a class="btn-wa" target="_blank" href="${makeWaLink(bk.patientPhone, msg)}">WhatsApp</a></div></div>`;
       });
-    }
+    };
 
     window.logoutUser = async () => { await signOut(auth); location.reload(); };
   </script>
