@@ -19,7 +19,8 @@
     .search-bar select { flex: 1; margin-bottom: 0; border-color: #93c5fd; background: #fff; }
     .btn-primary { width: 100%; padding: 12px; border: none; border-radius: 10px; background: #1d63dc; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 4px; }
     .btn-wa { display: inline-block; text-decoration: none; background: #25d366; color: #fff; padding: 7px 11px; border-radius: 8px; font-weight: 600; font-size: 12px; border: none; cursor: pointer; }
-    .btn-map { display: inline-block; text-decoration: none; background: #0284c7; color: #fff; padding: 5px 10px; border-radius: 7px; font-weight: 600; font-size: 11px; margin-top: 4px; }
+        .btn-call { display: inline-block; text-decoration: none; background: #0d9488; color: #fff; padding: 6px 12px; border-radius: 7px; font-weight: 600; font-size: 12px; }
+.btn-map { display: inline-block; text-decoration: none; background: #0284c7; color: #fff; padding: 5px 10px; border-radius: 7px; font-weight: 600; font-size: 11px; margin-top: 4px; }
     .btn-edit { background: #e2e8f0; color: #1e293b; border: none; padding: 6px 12px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 12px; margin-top: 6px; }
     .btn-danger { background: #dc2626; color: #fff; border: none; padding: 7px 11px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12px; }
     .btn-success { background: #16a34a; color: #fff; border: none; padding: 7px 11px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12px; }
@@ -115,9 +116,12 @@
 
       <div id="doctorDashboard" class="hidden">
         <div id="doctorPendingAlert" class="alert-box hidden">Aapka profile <strong>Admin Verification ke liye Pending</strong> hai.</div>
-        <div class="card">
+                <div class="card">
           <div id="doctorProfileCard"></div>
-          <button class="btn-edit" onclick="toggleEditProfile()">Edit Profile</button>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+            <button class="btn-edit" style="margin-top:0;" onclick="toggleEditProfile()">Edit Profile</button>
+            <a id="docCallBtn" class="btn-call hidden" href="#">📞 Call</a>
+          </div>
         </div>
                 <div id="doctorEditBox" class="card hidden">
           <h3>Profile Update Karein</h3>
@@ -250,22 +254,23 @@
       return num ? `https://wa.me/${num}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
     }
 
-    function renderDoctorCardHeader(d) {
+        function renderDoctorCardHeader(d) {
       const pic = d.photoUrl || DEFAULT_AVATAR;
       const expText = d.experience ? ` • Exp: ${d.experience}` : '';
       const addrHtml = d.clinicAddress ? `<p>📍 ${d.clinicAddress}</p>` : '';
       const mapHtml = d.mapLink ? `<a class="btn-map" target="_blank" href="${d.mapLink}">Open in Google Maps</a>` : '';
+      const callHtml = d.phone ? `<a class="btn-call" style="padding:5px 10px; font-size:11px; margin-top:4px;" href="tel:${d.phone}">📞 Call</a>` : '';
+      const actionLinks = (mapHtml || callHtml) ? `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">${mapHtml}${callHtml}</div>` : '';
       return `<div class="doc-header">
         <img class="doc-avatar" src="${pic}" onerror="this.src='${DEFAULT_AVATAR}'" alt="Doctor" />
         <div>
           <h3 style="margin:0 0 3px;">${d.name} <span class="badge ${d.approved ? 'badge-approved' : 'badge-pending'}">${d.approved ? 'Verified' : 'Pending'}</span></h3>
           <p>${d.specialization}${expText} • ${d.clinicName} • Fee: ₹${d.fee}</p>
           ${addrHtml}
-          ${mapHtml}
+          ${actionLinks}
         </div>
       </div>`;
     }
-
     window.handleAuth = async function() {
       const msg = document.getElementById('messageBox');
       msg.innerText = 'Please wait...';
@@ -337,6 +342,11 @@
      document.getElementById('editPhotoUrl').value = d.photoUrl || '';
      document.getElementById('editRegNumber').value = d.regNumber || '';
      document.getElementById('editFee').value = d.fee || '';
+        const callBtn = document.getElementById('docCallBtn');
+        if (d.phone) {
+          callBtn.href = `tel:${d.phone}`;
+          callBtn.classList.remove('hidden');
+        }
 
         const dt = document.getElementById('docManageDate');
         if (!dt.value) dt.value = todayStr();
@@ -383,6 +393,7 @@
         };
         document.getElementById('welcomeName').innerText = name;
         document.getElementById('doctorProfileCard').innerHTML = renderDoctorCardHeader(currentUserData);
+                document.getElementById('docCallBtn').href = `tel:${phone}`;
         toggleEditProfile();
         alert('Profile safaltapoorvak update ho gaya!');
       } catch (e) {
