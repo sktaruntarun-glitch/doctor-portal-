@@ -247,12 +247,6 @@
       }
     }
     const todayStr = () => new Date().toISOString().split('T')[0];
-    function getSlotTimestamp(dateStr, timeStr) {
-      const idx = ALL_SLOTS.indexOf(timeStr);
-      const mins = idx >= 0 ? idx * 15 : 0;
-      const hh = String(Math.floor(mins / 60)).padStart(2, '0');
-      const mm = String(mins % 60).padStart(2, '0');
-      return `${dateStr || '0000-00-00'}T${hh}:${mm}`;
     }
 
     function makeWaLink(phone, text) {
@@ -498,71 +492,71 @@ async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
       const booked = [];
       bkSnap.forEach(b => { if (b.data().timeSlot && b.data().status !== 'Cancelled') booked.push(b.data().timeSlot); });
 
-      grid.innerHTML = '';
-      ALL_SLOTS.forEach(slot => {
-        const btn = document.createElement('button');
-        btn.innerText = slot;
-        btn.className = 'slot-btn';
-        if (booked.includes(slot)) { btn.classList.add('slot-booked'); btn.disabled = true; }
-        else if (unavail.includes(slot)) { btn.classList.add('slot-unavail'); btn.disabled = true; }
-        else {
-          btn.classList.add('slot-avail');
-          btn.onclick = () => {
-            grid.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('slot-selected'));
-            btn.classList.add('slot-selected');
-            selectedSlots[docId] = slot;
-          };
-        }
-        grid.appendChild(btn);
-      });
-    };
-
-    window.bookSlot = async function(docId, docName, clinicName, fee) {
-      const date = document.getElementById(`date_${docId}`).value;
-      const timeSlot = selectedSlots[docId];
-      if (!date || !timeSlot) return alert('Date aur Green Time Slot chunein.');
-      const chk = await getDocs(query(collection(db, 'appointments'), where('doctorId', '==', docId), where('date', '==', date), where('timeSlot', '==', timeSlot)));
-      let already = false;
-      chk.forEach(c => { if (c.data().status !== 'Cancelled') already = true; });
-      if (already) { alert('Yeh slot abhi book ho chuka hai!'); return loadPatSlots(docId); }
-
-      const pName = currentUserData.name;
-      const pPhone = currentUserData.phone || '';
-      const docRef = await addDoc(collection(db, 'appointments'), {
-        doctorId: docId, doctorName: docName, clinicName, fee,
-        patientId: currentUserData.uid, patientName: pName, patientPhone: pPhone,
-        date, timeSlot, status: 'Booked'
-      });
-
-      const token = docRef.id.slice(-5).toUpperCase();
-      const banner = document.getElementById('bookingWaAlert');
-      banner.classList.remove('hidden');
-      banner.innerHTML = `<div style="font-size:15px; font-weight:700; color:#15803d;">Appointment Confirmed!</div>
-        <div style="font-size:13px; color:#1e293b; margin-top:4px;">Token: <strong>#${token}</strong> • ${docName} (${clinicName})</div>
-        <div style="font-size:13px; color:#1e293b;">Date: <strong>${date}</strong> • Time: <strong>${timeSlot}</strong> • Fee: ₹${fee}</div>
-        <div style="font-size:11px; color:#475569; margin-top:5px;">Clinic par dikhane ke liye is slip ka screenshot le lein.</div>`;
-
-      loadPatSlots(docId);
-      loadPatientBookings();
-    };
-
-    window.updateBookingStatus = async function(bkId, newStatus, roleView) {
-      await updateDoc(doc(db, 'appointments', bkId), { status: newStatus });
-      if (roleView === 'doctor') { loadDoctorBookings(); renderDoctorSlotGrid(); }
-      else { loadAdminBookings(); }
-    };
-
-    function statusBadgeHtml(st) {
-      const cls = st === 'Completed' ? 'badge-completed' : st === 'Cancelled' ? 'badge-cancelled' : '';
-      return `<span class="badge ${cls}">${st}</span>`;
-    }
-    function getSlotTimestamp(dateStr, timeSlotStr) {
-      const idx = ALL_SLOTS.indexOf(timeSlotStr);
-      const mins = idx >= 0 ? idx * 15 : 0;
-      const hh = String(Math.floor(mins / 60)).padStart(2, '0');
-      const mm = String(mins % 60).padStart(2, '0');
-      return `${dateStr || '0000-00-00'}T${hh}:${mm}`;
-    }
+        grid.innerHTML = '';
+        ALL_SLOTS.forEach(slot => {
+          const btn = document.createElement('button');
+          btn.innerText = slot;
+          btn.className = 'slot-btn';
+          if (booked.includes(slot)) { btn.classList.add('slot-booked'); btn.disabled = true; }
+          else if (unavail.includes(slot)) { btn.classList.add('slot-unavail'); btn.disabled = true; }
+          else {
+            btn.classList.add('slot-avail');
+            btn.onclick = () => {
+              grid.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('slot-selected'));
+              btn.classList.add('slot-selected');
+              selectedSlots[docId] = slot;
+            };
+          }
+          grid.appendChild(btn);
+        });
+      };
+  
+      window.bookSlot = async function(docId, docName, clinicName, fee) {
+        const date = document.getElementById(`date_${docId}`).value;
+        const timeSlot = selectedSlots[docId];
+        if (!date || !timeSlot) return alert('Date aur Green Time Slot chunein.');
+        const chk = await getDocs(query(collection(db, 'appointments'), where('doctorId', '==', docId), where('date', '==', date), where('timeSlot', '==', timeSlot)));
+        let already = false;
+        chk.forEach(c => { if (c.data().status !== 'Cancelled') already = true; });
+        if (already) { alert('Yeh slot abhi book ho chuka hai!'); return loadPatSlots(docId); }
+  
+        const pName = currentUserData.name;
+        const pPhone = currentUserData.phone || '';
+        const docRef = await addDoc(collection(db, 'appointments'), {
+          doctorId: docId, doctorName: docName, clinicName, fee,
+          patientId: currentUserData.uid, patientName: pName, patientPhone: pPhone,
+          date, timeSlot, status: 'Booked'
+        });
+  
+        const token = docRef.id.slice(-5).toUpperCase();
+        const banner = document.getElementById('bookingWaAlert');
+        banner.classList.remove('hidden');
+        banner.innerHTML = `<div style="font-size:15px; font-weight:700; color:#15803d;">Appointment Confirmed!</div>
+          <div style="font-size:13px; color:#1e293b; margin-top:4px;">Token: <strong>#${token}</strong> • ${docName} (${clinicName})</div>
+          <div style="font-size:13px; color:#1e293b;">Date: <strong>${date}</strong> • Time: <strong>${timeSlot}</strong> • Fee: ₹${fee}</div>
+          <div style="font-size:11px; color:#475569; margin-top:5px;">Clinic par dikhane ke liye is slip ka screenshot le lein.</div>`;
+  
+        loadPatSlots(docId);
+        loadPatientBookings();
+      };
+  
+      window.updateBookingStatus = async function(bkId, newStatus, roleView) {
+        await updateDoc(doc(db, 'appointments', bkId), { status: newStatus });
+        if (roleView === 'doctor') { loadDoctorBookings(); renderDoctorSlotGrid(); }
+        else { loadAdminBookings(); }
+      };
+  
+      function statusBadgeHtml(st) {
+        const cls = st === 'Completed' ? 'badge-completed' : st === 'Cancelled' ? 'badge-cancelled' : '';
+        return `<span class="badge ${cls}">${st}</span>`;
+      }
+      function getSlotTimestamp(dateStr, timeSlotStr) {
+        const idx = ALL_SLOTS.indexOf(timeSlotStr);
+        const mins = idx >= 0 ? idx * 15 : 0;
+        const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+        const mm = String(mins % 60).padStart(2, '0');
+        return `${dateStr || '0000-00-00'}T${hh}:${mm}`;
+      }
 
     async function loadPatientBookings() {
       const box = document.getElementById('patientBookings');
