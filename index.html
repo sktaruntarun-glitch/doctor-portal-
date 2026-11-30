@@ -215,7 +215,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, , signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
     import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, updateDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -341,12 +341,6 @@
      document.getElementById('editPhotoUrl').value = d.photoUrl || '';
      document.getElementById('editRegNumber').value = d.regNumber || '';
      document.getElementById('editFee').value = d.fee || '';
-        const callBtn = document.getElementById('docCallBtn');
-        if (d.phone) {
-          callBtn.href = `tel:${d.phone}`;
-          callBtn.classList.remove('hidden');
-        }
-
         const dt = document.getElementById('docManageDate');
         if (!dt.value) dt.value = todayStr();
         const bdt = document.getElementById('docBookingFilterDate');
@@ -392,7 +386,6 @@
         };
         document.getElementById('welcomeName').innerText = name;
         document.getElementById('doctorProfileCard').innerHTML = renderDoctorCardHeader(currentUserData);
-                document.getElementById('docCallBtn').href = `tel:${phone}`;
         toggleEditProfile();
         alert('Profile safaltapoorvak update ho gaya!');
       } catch (e) {
