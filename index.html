@@ -247,6 +247,13 @@
       }
     }
     const todayStr = () => new Date().toISOString().split('T')[0];
+    function getSlotTimestamp(dateStr, timeStr) {
+      const idx = ALL_SLOTS.indexOf(timeStr);
+      const mins = idx >= 0 ? idx * 15 : 0;
+      const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+      const mm = String(mins % 60).padStart(2, '0');
+      return `${dateStr || '0000-00-00'}T${hh}:${mm}`;
+    }
 
     function makeWaLink(phone, text) {
       const clean = (phone || '').replace(/\D/g, '');
@@ -549,14 +556,24 @@ async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
       const cls = st === 'Completed' ? 'badge-completed' : st === 'Cancelled' ? 'badge-cancelled' : '';
       return `<span class="badge ${cls}">${st}</span>`;
     }
+    function getSlotTimestamp(dateStr, timeSlotStr) {
+      const idx = ALL_SLOTS.indexOf(timeSlotStr);
+      const mins = idx >= 0 ? idx * 15 : 0;
+      const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+      const mm = String(mins % 60).padStart(2, '0');
+      return `${dateStr || '0000-00-00'}T${hh}:${mm}`;
+    }
 
     async function loadPatientBookings() {
       const box = document.getElementById('patientBookings');
       const snap = await getDocs(query(collection(db, 'appointments'), where('patientId', '==', currentUserData.uid)));
-      box.innerHTML = snap.empty ? '<p>Koi appointment nahi hai.</p>' : '';
-      snap.forEach(b => {
-        const bk = b.data();
-        const token = b.id.slice(-5).toUpperCase();
+      let pList = [];
+      snap.forEach(b => pList.push({ id: b.id, ...b.data() }));
+      pList.sort((a, b) => getSlotTimestamp(b.date, b.timeSlot).localeCompare(getSlotTimestamp(a.date, a.timeSlot)));
+
+      box.innerHTML = pList.length === 0 ? '<p>Koi appointment nahi hai.</p>' : '';
+      pList.forEach(bk => {
+        const token = bk.id.slice(-5).toUpperCase();
         box.innerHTML += `<div class="card"><strong>${bk.doctorName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span><p>${bk.clinicName ? bk.clinicName + ' • ' : ''}Date: ${bk.date} ${bk.timeSlot ? '• Time: <b>' + bk.timeSlot + '</b>' : ''}</p></div>`;
       });
     }
@@ -573,6 +590,7 @@ async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
         if (filterDate) {
           list = list.filter(bk => (bk.date || '').trim() === filterDate);
         }
+        list.sort((a, b) => getSlotTimestamp(a.date, a.timeSlot).localeCompare(getSlotTimestamp(b.date, b.timeSlot)));
 
         box.innerHTML = list.length === 0 ? `<p>${filterDate ? filterDate + ' ke liye koi appointment nahi hai.' : 'Koi appointment nahi hai.'}</p>` : '';
         list.forEach(bk => {
@@ -585,7 +603,7 @@ async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
       }
     };
 
-        window.toggleApprove = async function(id, st) { await updateDoc(doc(db, 'users', id), { approved: !st }); loadAdminData(); };
+    window.toggleApprove = async function(id, st) { await updateDoc(doc(db, 'users', id), { approved: !st }); loadAdminData(); };
     window.delDoc = async function(id, name) { if (confirm(`${name} ko delete karein?`)) { await deleteDoc(doc(db, 'users', id)); loadAdminData(); } };
 
     window.loadAdminData = async function() {
@@ -616,6 +634,7 @@ async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
         if (adminFilterDate) {
           bList = bList.filter(bk => (bk.date || '').trim() === adminFilterDate);
         }
+        bList.sort((a, b) => getSlotTimestamp(b.date, b.timeSlot).localeCompare(getSlotTimestamp(a.date, a.timeSlot)));
 
         bBox.innerHTML = bList.length === 0 ? `<p>${adminFilterDate ? adminFilterDate + ' ke liye koi appointment nahi hai.' : 'Koi appointment nahi hai.'}</p>` : '';
         bList.forEach(bk => {
@@ -632,3 +651,5 @@ async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
   </script>
 </body>
 </html>
+
+    
