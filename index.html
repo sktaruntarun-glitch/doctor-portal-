@@ -764,6 +764,7 @@ if (dateStr > maxAllowed) {
       let pList = [];
       snap.forEach(b => pList.push({ id: b.id, ...b.data() }));
       pList.sort((a, b) => getSlotTimestamp(b.date, b.timeSlot).localeCompare(getSlotTimestamp(a.date, a.timeSlot)));
+pList = pList.filter(bk => (bk.date || '').trim() >= todayStr());
 
       box.innerHTML = pList.length === 0 ? '<p>Koi appointment nahi hai.</p>' : '';
       pList.forEach(bk => {
@@ -776,7 +777,7 @@ if (dateStr > maxAllowed) {
         </div>`;
       });
     }
-    window.loadDoctorBookings = async function() {
+        window.loadDoctorBookings = async function() {
       const box = document.getElementById('doctorBookings');
       const filterEl = document.getElementById('docBookingFilterDate');
       const filterDate = filterEl ? filterEl.value.trim() : '';
@@ -800,8 +801,10 @@ if (dateStr > maxAllowed) {
             <p style="font-size:12px; color:#15803d;">Clinic Fee: <b>${feeDisplay}</b></p>
             <div class="btn-row">
               <button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','doctor')">Complete</button>
-              <button class="btn-danger" onclick="updateBookingStatus('${bk.id}','Cancelled','doctor')">Cancel</button>
+              <button class="btn-warning" onclick="openRescheduleBox('${bk.id}','${bk.doctorId}','${bk.date}','doctor')">Reschedule</button>
+              <button class="btn-danger" onclick="if(confirm('Kya aap waqai cancel karna chahte hain?')) updateBookingStatus('${bk.id}','Cancelled','doctor')">Cancel</button>
             </div>
+            <div id="resBox_doctor_${bk.id}" class="hidden" style="margin-top:8px; padding:10px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px;"></div>
           </div>`;
         });
       } catch (err) {
@@ -826,6 +829,92 @@ if (dateStr > maxAllowed) {
       });
       if (!dSnap.empty) renderAdminSlotGrid();
       loadAdminBookings();
+    };
+
+    (function applyFiveDayLimitToManageDates() {
+      const maxD = new Date(Date.now() + 4 * 86400000).toLocaleDateString('en-CA');
+      ['docManageDate', 'adminManageDate'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.min = todayStr();
+          el.max = maxD;
+        }
+      });
+    })();
+
+    window.openRescheduleBox = async function(bkId, docId, currDate, roleView) {
+      const box = document.getElementById(`resBox_${roleView}_${bkId}`);
+      if (!box) return;
+      if (!box.classList.contains('hidden')) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      const minD = todayStr();
+      const maxD = new Date(Date.now() + 4 * 86400000).toLocaleDateString('en-CA');
+      const initDate = (currDate >= minD && currDate <= maxD) ? currDate : minD;
+
+      box.innerHTML = `
+        <div style="font-size:12px; font-weight:700; color:#92400e; margin-bottom:6px;">Nayi Date aur Khaali Slot Chunein (Bina Extra Fee):</div>
+        <input type="date" id="resDate_${roleView}_${bkId}" value="${initDate}" min="${minD}" max="${maxD}" onchange="loadRescheduleSlots('${bkId}','${docId}','${roleView}')" style="margin-bottom:6px; background:#fff;" />
+        <select id="resSlot_${roleView}_${bkId}" style="margin-bottom:8px; background:#fff;"><option value="">Loading slots...</option></select>
+        <button class="btn-primary" style="padding:8px; font-size:13px;" onclick="confirmReschedule('${bkId}','${roleView}')">Confirm Reschedule</button>
+      `;
+      loadRescheduleSlots(bkId, docId, roleView);
+    };
+
+    window.loadRescheduleSlots = async function(bkId, docId, roleView) {
+      const dateVal = document.getElementById(`resDate_${roleView}_${bkId}`).value;
+      const sel = document.getElementById(`resSlot_${roleView}_${bkId}`);
+      sel.innerHTML = '<option value="">Loading...</option>';
+
+      const uSnap = await getDoc(doc(db, 'users', docId));
+      const docData = uSnap.data() || {};
+      if (isClinicClosedOnDate(docData, dateVal)) {
+        sel.innerHTML = '<option value="">Is din clinic band hai</option>';
+        return;
+      }
+
+      const bSnap = await getDocs(query(collection(db, 'appointments'), where('doctorId', '==', docId)));
+      const booked = new Set();
+      bSnap.forEach(d => {
+        const b = d.data();
+        if (d.id !== bkId && b.date === dateVal && b.status !== 'Cancelled' && b.timeSlot) {
+          booked.add(b.timeSlot);
+        }
+      });
+
+      const blocked = new Set((docData.blockedSlots && docData.blockedSlots[dateVal]) || []);
+      const allSlots = generateClinicSlots(docData.openTime || '09:00', docData.closeTime || '20:00');
+      const freeSlots = allSlots.filter(s => !booked.has(s) && !blocked.has(s));
+
+      if (freeSlots.length === 0) {
+        sel.innerHTML = '<option value="">Koi khaali slot nahi bacha</option>';
+      } else {
+        sel.innerHTML = freeSlots.map(s => `<option value="${s}">${s}</option>`).join('');
+      }
+    };
+
+    window.confirmReschedule = async function(bkId, roleView) {
+      const newDate = document.getElementById(`resDate_${roleView}_${bkId}`).value;
+      const newSlot = document.getElementById(`resSlot_${roleView}_${bkId}`).value;
+      if (!newDate || !newSlot) {
+        alert('Kripya sahi date aur khaali slot chunein.');
+        return;
+      }
+      await updateDoc(doc(db, 'appointments', bkId), {
+        date: newDate,
+        timeSlot: newSlot,
+        status: 'Confirmed'
+      });
+      alert(`Appointment reschedule ho gaya: ${newDate} (${newSlot})`);
+      if (roleView === 'doctor') {
+        loadDoctorBookings();
+        renderDoctorSlotGrid();
+      } else {
+        loadAdminBookings();
+        renderAdminSlotGrid();
+      }
     };
 
     window.loadAdminBookings = async function() {
@@ -876,19 +965,22 @@ if (dateStr > maxAllowed) {
             ? `<button class="btn-primary" style="width:auto; margin:0; padding:7px 11px; font-size:12px;" onclick="updateBookingStatus('${bk.id}','Booked','admin')">Verify & Book</button>`
             : '';
 
-          bBox.innerHTML += `<div class="card">
+                    bBox.innerHTML += `<div class="card">
             <strong>${bk.patientName}</strong> → ${bk.doctorName} ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
             <p>Date: ${bk.date} ${bk.timeSlot ? '(' + bk.timeSlot + ')' : ''}</p>
             <p style="font-size:12px; color:#0f294a;">Booking Fee: <b>₹${bk.bookingFee || 0}</b> ${bk.utrNumber ? '(UTR: <b>' + bk.utrNumber + '</b>)' : ''} • Clinic Fee: <b>${feeDisplay}</b></p>
             <div class="btn-row">
               ${verifyBtn}
               <button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','admin')">Complete</button>
-              <button class="btn-danger" onclick="updateBookingStatus('${bk.id}','Cancelled','admin')">Cancel</button>
+              <button class="btn-warning" onclick="openRescheduleBox('${bk.id}','${bk.doctorId}','${bk.date}','admin')">Reschedule</button>
+              <button class="btn-danger" onclick="if(confirm('Kya aap waqai cancel karna chahte hain?')) updateBookingStatus('${bk.id}','Cancelled','admin')">Cancel</button>
               <a class="btn-wa" target="_blank" href="${makeWaLink(bk.patientPhone, patMsg)}">WA Patient</a>
               <a class="btn-wa" style="background:#0d9488;" target="_blank" href="${makeWaLink(dPhone, docMsg)}">WA Doctor</a>
             </div>
+            <div id="resBox_admin_${bk.id}" class="hidden" style="margin-top:8px; padding:10px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px;"></div>
           </div>`;
         });
+
       } catch (err) {
         bBox.innerHTML = `<p style="color:#dc2626;">Error: ${err.message}</p>`;
       }
