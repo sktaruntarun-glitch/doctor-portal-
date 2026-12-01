@@ -123,8 +123,8 @@
             <a id="docCallBtn" class="btn-call hidden" href="#">📞 Call</a>
           </div>
         </div>
-                <div id="doctorEditBox" class="card hidden">
-          <h3>Profile Update Karein</h3>
+                        <div id="doctorEditBox" class="card hidden">
+          <h3>Profile & Clinic Timing Update Karein</h3>
           <label>Doctor ka Naam:</label>
           <input type="text" id="editName" placeholder="Doctor Name" />
           <label>WhatsApp Mobile No. (10 digits):</label>
@@ -132,7 +132,7 @@
           <label>Degree / Specialization:</label>
           <input type="text" id="editSpecialization" placeholder="e.g. DHMS, MBBS" />
           <label>Experience:</label>
-          <input type="text" id="editExperience" placeholder="e.g. 45yrs" />
+          <input type="text" id="editExperience" placeholder="e.g. 15 Years" />
           <label>Clinic ka Naam:</label>
           <input type="text" id="editClinicName" placeholder="Clinic Name" />
           <label>Clinic Address:</label>
@@ -145,13 +145,37 @@
           <input type="text" id="editRegNumber" placeholder="Registration No." />
           <label>Consultation Fee (₹):</label>
           <input type="number" id="editFee" placeholder="Fee (₹)" />
+          <label>Free Follow-up Validity (Days - e.g. 15):</label>
+          <input type="number" id="editFollowupDays" placeholder="0 (agar follow-up free nahi hai)" min="0" />
+          <div style="display:flex; gap:8px;">
+            <div style="flex:1;">
+              <label>Clinic Start Time:</label>
+              <select id="editStartTime"></select>
+            </div>
+            <div style="flex:1;">
+              <label>Clinic End Time:</label>
+              <select id="editEndTime"></select>
+            </div>
+          </div>
+          <label>Weekly Off Days (Chhutti ke din chunein):</label>
+          <div id="editOffDaysWrap" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; font-size:12px;">
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:500;"><input type="checkbox" value="0" style="width:auto; margin:0;"> Sun</label>
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:500;"><input type="checkbox" value="1" style="width:auto; margin:0;"> Mon</label>
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:500;"><input type="checkbox" value="2" style="width:auto; margin:0;"> Tue</label>
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:500;"><input type="checkbox" value="3" style="width:auto; margin:0;"> Wed</label>
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:500;"><input type="checkbox" value="4" style="width:auto; margin:0;"> Thu</label>
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:500;"><input type="checkbox" value="5" style="width:auto; margin:0;"> Fri</label>
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:500;"><input type="checkbox" value="6" style="width:auto; margin:0;"> Sat</label>
+          </div>
+          <label>Specific Holiday Dates (YYYY-MM-DD, comma lagakar):</label>
+          <input type="text" id="editHolidays" placeholder="e.g. 2026-12-25, 2027-01-01" />
           <div class="btn-row">
             <button class="btn-primary" style="flex:1; margin:0;" onclick="updateDoctorProfile()">Save Karein</button>
             <button class="btn-danger" style="padding:12px;" onclick="toggleEditProfile()">Cancel</button>
-        </div>
+          </div>
         </div>
         <div class="card">
-          <h3>24-Hour Time Slot Control (15-Min)</h3>
+          <h3>Clinic Time Slot Control (15-Min)</h3>
           <input type="date" id="docManageDate" onchange="renderDoctorSlotGrid()" />
           <div class="btn-row">
             <button class="btn-danger" onclick="bulkToggleSlots(currentDoctorId, 'docManageDate', true)">Poora Din Band</button>
@@ -159,7 +183,7 @@
           </div>
           <div id="doctorSlotGrid" class="slot-grid"></div>
         </div>
-        <h3>Patient Appointments (Status & WhatsApp)</h3>
+        <h3>Patient Appointments</h3>
         <div class="search-bar">
           <input type="date" id="docBookingFilterDate" oninput="loadDoctorBookings()" onchange="loadDoctorBookings()" />
           <button class="btn-primary" style="width:auto; margin:0; padding:8px 12px; font-size:12px;" onclick="loadDoctorBookings()">Filter</button>
@@ -169,10 +193,11 @@
       </div>
 
       <div id="adminDashboard" class="hidden">
+        <div id="adminRevenueBox" class="card" style="background:#eff6ff; border-color:#93c5fd;"></div>
         <h3>Registered Doctors (Approval)</h3>
         <div id="adminDoctorsList">Loading...</div>
         <div class="card" style="margin-top:14px;">
-          <h3>Live Slot Monitor & Control (24-Hr)</h3>
+          <h3>Live Slot Monitor & Control</h3>
           <select id="adminDocSelect" onchange="renderAdminSlotGrid()"></select>
           <input type="date" id="adminManageDate" onchange="renderAdminSlotGrid()" />
           <div class="btn-row">
@@ -181,7 +206,7 @@
           </div>
           <div id="adminSlotGrid" class="slot-grid"></div>
         </div>
-        <h3 style="margin-top:16px;">All Appointments</h3>
+        <h3 style="margin-top:16px;">All Appointments & Payment Verification</h3>
         <div class="search-bar">
           <input type="date" id="adminBookingFilterDate" oninput="loadAdminBookings()" onchange="loadAdminBookings()" />
           <button class="btn-primary" style="width:auto; margin:0; padding:8px 12px; font-size:12px;" onclick="loadAdminBookings()">Filter</button>
@@ -191,7 +216,7 @@
       </div>
     </div>
   </div>
-  <script>
+<script>
     let authMode = 'register';
     function switchMode(m) {
       authMode = m;
@@ -213,10 +238,10 @@
     }
   </script>
 
+  
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-
     import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, updateDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -228,6 +253,11 @@
       appId: "1:970085887259:web:3ce3a28b34dda68e61f7be",
       measurementId: "G-0LTM7N7BSB"
     };
+
+    // === APNA UPI ID AUR BOOKING FEE YAHAN SET KAREIN ===
+    const ADMIN_UPI_ID = "sktarun.tarun@oksbi";
+    const ADMIN_NAME = "MediConnect";
+    const BOOKING_FEE = 12;
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -246,7 +276,54 @@
         ALL_SLOTS.push(`${hr}:${m === 0 ? '00' : m} ${ap}`);
       }
     }
-    const todayStr = () => new Date().toISOString().split('T')[0];
+
+    function todayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getDoctorAllowedSlots(docData) {
+      const startIdx = ALL_SLOTS.indexOf(docData.startTime || '9:00 AM');
+      const endIdx = ALL_SLOTS.indexOf(docData.endTime || '8:00 PM');
+      if (startIdx >= 0 && endIdx >= startIdx) {
+        return ALL_SLOTS.slice(startIdx, endIdx + 1);
+      }
+      return ALL_SLOTS;
+    }
+
+    function isClinicClosedOnDate(docData, dateStr) {
+      if (!dateStr) return false;
+      const parts = dateStr.split('-');
+      const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      const dayNum = String(dt.getDay());
+      const offDays = Array.isArray(docData.offDays) ? docData.offDays.map(String) : [];
+      if (offDays.includes(dayNum)) return true;
+      const holidays = (docData.holidays || '').split(',').map(s => s.trim()).filter(Boolean);
+      return holidays.includes(dateStr);
+    }
+
+    function isPastSlotToday(dateStr, slotStr) {
+      if (dateStr !== todayStr()) return false;
+      const idx = ALL_SLOTS.indexOf(slotStr);
+      if (idx < 0) return false;
+      const slotTotalMins = idx * 15;
+      const now = new Date();
+      const nowTotalMins = now.getHours() * 60 + now.getMinutes();
+      return slotTotalMins <= nowTotalMins;
+    }
+
+    function populateTimeDropdowns() {
+      const sEl = document.getElementById('editStartTime');
+      const eEl = document.getElementById('editEndTime');
+      if (!sEl || !eEl || sEl.options.length > 0) return;
+      ALL_SLOTS.forEach(sl => {
+        sEl.innerHTML += `<option value="${sl}">${sl}</option>`;
+        eEl.innerHTML += `<option value="${sl}">${sl}</option>`;
+      });
+    }
 
     function makeWaLink(phone, text) {
       const clean = (phone || '').replace(/\D/g, '');
@@ -254,23 +331,27 @@
       return num ? `https://wa.me/${num}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
     }
 
-        function renderDoctorCardHeader(d) {
+    function renderDoctorCardHeader(d) {
       const pic = d.photoUrl || DEFAULT_AVATAR;
       const expText = d.experience ? ` • Exp: ${d.experience}` : '';
+      const fDays = Number(d.followupDays || 0);
+      const followText = fDays > 0 ? ` • Free Follow-up: ${fDays} Days` : '';
+      const timeText = (d.startTime && d.endTime) ? `<p>⏰ Timing: ${d.startTime} - ${d.endTime}</p>` : '';
       const addrHtml = d.clinicAddress ? `<p>📍 ${d.clinicAddress}</p>` : '';
       const mapHtml = d.mapLink ? `<a class="btn-map" target="_blank" href="${d.mapLink}">Open in Google Maps</a>` : '';
-      const callHtml = d.phone ? `<a class="btn-call" style="padding:5px 10px; font-size:11px; margin-top:4px;" href="tel:${d.phone}">📞 Call</a>` : '';
-      const actionLinks = (mapHtml || callHtml) ? `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">${mapHtml}${callHtml}</div>` : '';
       return `<div class="doc-header">
         <img class="doc-avatar" src="${pic}" onerror="this.src='${DEFAULT_AVATAR}'" alt="Doctor" />
         <div>
           <h3 style="margin:0 0 3px;">${d.name} <span class="badge ${d.approved ? 'badge-approved' : 'badge-pending'}">${d.approved ? 'Verified' : 'Pending'}</span></h3>
-          <p>${d.specialization}${expText} • ${d.clinicName} • Fee: ₹${d.fee}</p>
+          <p>${d.specialization}${expText} • ${d.clinicName}</p>
+          <p><strong>Clinic Fee: ₹${d.fee}</strong>${followText}</p>
+          ${timeText}
           ${addrHtml}
-          ${actionLinks}
+          ${mapHtml}
         </div>
       </div>`;
     }
+
     window.handleAuth = async function() {
       const msg = document.getElementById('messageBox');
       msg.innerText = 'Please wait...';
@@ -294,7 +375,12 @@
             const regNumber = document.getElementById('regNumber').value.trim();
             const fee = document.getElementById('fee').value.trim();
             if (!specialization || !clinicName || !clinicAddress || !regNumber || !fee) return (msg.innerText = 'Doctor ki saari zaroori detail (Address sahit) bharein.');
-            userData = { ...userData, specialization, experience, clinicName, clinicAddress, mapLink, photoUrl, regNumber, fee, approved: false, unavailableSlots: {} };
+            userData = {
+              ...userData, specialization, experience, clinicName, clinicAddress,
+              mapLink, photoUrl, regNumber, fee, followupDays: 15,
+              startTime: '9:00 AM', endTime: '8:00 PM', offDays: [], holidays: '',
+              approved: false, unavailableSlots: {}
+            };
           }
           const cred = await createUserWithEmailAndPassword(auth, email, password);
           await setDoc(doc(db, 'users', cred.user.uid), userData);
@@ -304,8 +390,7 @@
         msg.innerText = '';
       } catch (e) { msg.innerText = e.message; }
     };
-
-    onAuthStateChanged(auth, async (user) => {
+onAuthStateChanged(auth, async (user) => {
       if (!user) {
         document.getElementById('authSection').classList.remove('hidden');
         document.getElementById('dashboardSection').classList.add('hidden');
@@ -329,19 +414,30 @@
         loadPatientBookings();
       } else if (d.role === 'doctor') {
         window.currentDoctorId = user.uid;
+        populateTimeDropdowns();
         document.getElementById('doctorDashboard').classList.remove('hidden');
         document.getElementById('doctorPendingAlert').classList.toggle('hidden', !!d.approved);
         document.getElementById('doctorProfileCard').innerHTML = renderDoctorCardHeader(d);
-             document.getElementById('editName').value = d.name || '';
-     document.getElementById('editPhone').value = d.phone || '';
-     document.getElementById('editSpecialization').value = d.specialization || '';
-     document.getElementById('editExperience').value = d.experience || '';
-     document.getElementById('editClinicName').value = d.clinicName || '';
-     document.getElementById('editAddress').value = d.clinicAddress || '';
-     document.getElementById('editMapLink').value = d.mapLink || '';
-     document.getElementById('editPhotoUrl').value = d.photoUrl || '';
-     document.getElementById('editRegNumber').value = d.regNumber || '';
-     document.getElementById('editFee').value = d.fee || '';
+
+        document.getElementById('editName').value = d.name || '';
+        document.getElementById('editPhone').value = d.phone || '';
+        document.getElementById('editSpecialization').value = d.specialization || '';
+        document.getElementById('editExperience').value = d.experience || '';
+        document.getElementById('editClinicName').value = d.clinicName || '';
+        document.getElementById('editAddress').value = d.clinicAddress || '';
+        document.getElementById('editMapLink').value = d.mapLink || '';
+        document.getElementById('editPhotoUrl').value = d.photoUrl || '';
+        document.getElementById('editRegNumber').value = d.regNumber || '';
+        document.getElementById('editFee').value = d.fee || '';
+        document.getElementById('editFollowupDays').value = d.followupDays ?? 15;
+        document.getElementById('editStartTime').value = d.startTime || '9:00 AM';
+        document.getElementById('editEndTime').value = d.endTime || '8:00 PM';
+        document.getElementById('editHolidays').value = d.holidays || '';
+        const offArr = Array.isArray(d.offDays) ? d.offDays.map(String) : [];
+        document.querySelectorAll('#editOffDaysWrap input[type="checkbox"]').forEach(cb => {
+          cb.checked = offArr.includes(cb.value);
+        });
+
         const dt = document.getElementById('docManageDate');
         if (!dt.value) dt.value = todayStr();
         const bdt = document.getElementById('docBookingFilterDate');
@@ -358,7 +454,7 @@
       }
     });
 
-        window.updateDoctorProfile = async function() {
+    window.updateDoctorProfile = async function() {
       const name = document.getElementById('editName').value.trim();
       const phone = document.getElementById('editPhone').value.trim();
       const specialization = document.getElementById('editSpecialization').value.trim();
@@ -369,42 +465,58 @@
       const photoUrl = document.getElementById('editPhotoUrl').value.trim();
       const regNumber = document.getElementById('editRegNumber').value.trim();
       const fee = document.getElementById('editFee').value.trim();
+      const followupDays = Number(document.getElementById('editFollowupDays').value || 0);
+      const startTime = document.getElementById('editStartTime').value;
+      const endTime = document.getElementById('editEndTime').value;
+      const holidays = document.getElementById('editHolidays').value.trim();
+      const offDays = [];
+      document.querySelectorAll('#editOffDaysWrap input[type="checkbox"]:checked').forEach(cb => offDays.push(cb.value));
 
       if (!name || phone.length < 10 || !specialization || !clinicName || !clinicAddress || !regNumber || !fee) {
         alert('Kripya saari zaroori details sahi se bharein.');
         return;
       }
+      if (ALL_SLOTS.indexOf(endTime) < ALL_SLOTS.indexOf(startTime)) {
+        alert('Clinic End Time, Start Time ke baad ka hona chahiye.');
+        return;
+      }
 
       try {
-        await updateDoc(doc(db, 'users', currentDoctorId), {
+        const updatedObj = {
           name, phone, specialization, experience, clinicName,
-          clinicAddress, mapLink, photoUrl, regNumber, fee
-        });
-        currentUserData = {
-          ...currentUserData,
-          name, phone, specialization, experience, clinicName,
-          clinicAddress, mapLink, photoUrl, regNumber, fee
+          clinicAddress, mapLink, photoUrl, regNumber, fee,
+          followupDays, startTime, endTime, offDays, holidays
         };
+        await updateDoc(doc(db, 'users', currentDoctorId), updatedObj);
+        currentUserData = { ...currentUserData, ...updatedObj };
         document.getElementById('welcomeName').innerText = name;
         document.getElementById('doctorProfileCard').innerHTML = renderDoctorCardHeader(currentUserData);
+        renderDoctorSlotGrid();
         toggleEditProfile();
-        alert('Profile safaltapoorvak update ho gaya!');
+        alert('Profile aur Clinic Timing update ho gaya!');
       } catch (e) {
         alert('Error: ' + e.message);
       }
     };
-async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
+
+    async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
       const grid = document.getElementById(gridElId);
       if (!docId || !dateStr) return;
       grid.innerHTML = 'Loading...';
       const uSnap = await getDoc(doc(db, 'users', docId));
-      const unavail = (uSnap.data().unavailableSlots || {})[dateStr] || [];
+      const docData = uSnap.data();
+      if (isClinicClosedOnDate(docData, dateStr)) {
+        grid.innerHTML = '<p style="grid-column:1/-1; color:#dc2626; font-weight:600; text-align:center;">Is din clinic band (Weekly Off / Holiday) hai.</p>';
+        return;
+      }
+      const unavail = (docData.unavailableSlots || {})[dateStr] || [];
       const bkSnap = await getDocs(query(collection(db, 'appointments'), where('doctorId', '==', docId), where('date', '==', dateStr)));
       const booked = [];
       bkSnap.forEach(b => { if (b.data().timeSlot && b.data().status !== 'Cancelled') booked.push(b.data().timeSlot); });
 
+      const allowedSlots = getDoctorAllowedSlots(docData);
       grid.innerHTML = '';
-      ALL_SLOTS.forEach(slot => {
+      allowedSlots.forEach(slot => {
         const btn = document.createElement('button');
         btn.innerText = slot;
         btn.className = 'slot-btn';
@@ -431,13 +543,13 @@ async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
       if (!docId || !dateStr) return;
       const ref = doc(db, 'users', docId);
       const snap = await getDoc(ref);
-      const map = snap.data().unavailableSlots || {};
-      map[dateStr] = closeAll ? [...ALL_SLOTS] : [];
+      const docData = snap.data();
+      const map = docData.unavailableSlots || {};
+      map[dateStr] = closeAll ? [...getDoctorAllowedSlots(docData)] : [];
       await updateDoc(ref, { unavailableSlots: map });
       dateInputId === 'adminManageDate' ? renderAdminSlotGrid() : renderDoctorSlotGrid();
     };
-
-    window.renderDoctorSlotGrid = () => buildSlotControlGrid(window.currentDoctorId, document.getElementById('docManageDate').value, 'doctorSlotGrid', renderDoctorSlotGrid);
+window.renderDoctorSlotGrid = () => buildSlotControlGrid(window.currentDoctorId, document.getElementById('docManageDate').value, 'doctorSlotGrid', renderDoctorSlotGrid);
     window.renderAdminSlotGrid = () => buildSlotControlGrid(document.getElementById('adminDocSelect').value, document.getElementById('adminManageDate').value, 'adminSlotGrid', renderAdminSlotGrid);
 
     async function loadDoctors() {
@@ -472,90 +584,170 @@ async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
 
       box.innerHTML = filtered.length === 0 ? '<p>Koi matching doctor nahi mila.</p>' : '';
       filtered.forEach(info => {
+        const upiLink = `upi://pay?pa=${encodeURIComponent(ADMIN_UPI_ID)}&pn=${encodeURIComponent(ADMIN_NAME)}&am=${BOOKING_FEE}&cu=INR`;
+        const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(upiLink)}`;
         const div = document.createElement('div');
         div.className = 'card';
-        div.innerHTML = `${renderDoctorCardHeader(info)}<input type="date" id="date_${info.id}" value="${todayStr()}" min="${todayStr()}" onchange="loadPatSlots('${info.id}')" /><div id="grid_${info.id}" class="slot-grid"></div><button class="btn-primary" onclick="bookSlot('${info.id}','${info.name}','${info.clinicName || ''}','${info.fee || ''}')">Book Selected Slot</button>`;
+        div.innerHTML = `${renderDoctorCardHeader(info)}
+          <input type="date" id="date_${info.id}" value="${todayStr()}" min="${todayStr()}" onchange="loadPatSlots('${info.id}')" />
+          <div id="grid_${info.id}" class="slot-grid"></div>
+          <button class="btn-primary" onclick="openPayBox('${info.id}')">Proceed to Pay Booking Fee (₹${BOOKING_FEE})</button>
+          <div id="payBox_${info.id}" class="hidden" style="margin-top:10px; padding:12px; background:#eff6ff; border:1.5px solid #93c5fd; border-radius:10px; text-align:center;">
+            <div style="font-weight:700; color:#1e3a8a; font-size:14px;">Online Booking Fee: ₹${BOOKING_FEE}</div>
+            <div style="font-size:11px; color:#475569; margin:3px 0 8px;">Doctor Fee clinic par dena hoga (Valid Follow-up par ₹0)</div>
+            <img src="${qrImg}" alt="UPI QR" style="width:140px; height:140px; border-radius:8px; border:1px solid #cbd5e1; background:#fff; padding:4px;" />
+            <div style="font-size:12px; font-weight:600; margin-top:6px;">UPI ID: ${ADMIN_UPI_ID}</div>
+            <a href="${upiLink}" class="btn-wa" style="margin:6px 0; background:#1d63dc;">Pay ₹${BOOKING_FEE} via UPI App</a>
+            <input type="text" id="utr_${info.id}" placeholder="12-Digit UPI Transaction ID / UTR No." maxlength="20" style="margin-top:6px; background:#fff; text-align:center;" />
+            <button class="btn-success" style="width:100%; padding:10px; font-size:14px;" onclick="bookSlot('${info.id}')">Verify & Confirm Appointment</button>
+          </div>`;
         box.appendChild(div);
         loadPatSlots(info.id);
       });
     };
 
+    window.openPayBox = function(docId) {
+      const date = document.getElementById(`date_${docId}`).value;
+      const timeSlot = selectedSlots[docId];
+      if (!date || !timeSlot) return alert('Pehle Date aur Green Time Slot chunein.');
+      document.getElementById(`payBox_${docId}`).classList.remove('hidden');
+    };
+
     window.loadPatSlots = async function(docId) {
       const dateStr = document.getElementById(`date_${docId}`).value;
       const grid = document.getElementById(`grid_${docId}`);
+      const payBox = document.getElementById(`payBox_${docId}`);
+      if (payBox) payBox.classList.add('hidden');
       selectedSlots[docId] = null;
       grid.innerHTML = 'Loading...';
+
       const uSnap = await getDoc(doc(db, 'users', docId));
-      const unavail = (uSnap.data().unavailableSlots || {})[dateStr] || [];
+      const docData = uSnap.data();
+
+      if (isClinicClosedOnDate(docData, dateStr)) {
+        grid.innerHTML = '<p style="grid-column:1/-1; color:#dc2626; font-weight:600; text-align:center; padding:10px;">Is din clinic band (Weekly Off / Holiday) hai.</p>';
+        return;
+      }
+
+      const unavail = (docData.unavailableSlots || {})[dateStr] || [];
       const bkSnap = await getDocs(query(collection(db, 'appointments'), where('doctorId', '==', docId), where('date', '==', dateStr)));
       const booked = [];
       bkSnap.forEach(b => { if (b.data().timeSlot && b.data().status !== 'Cancelled') booked.push(b.data().timeSlot); });
 
-        grid.innerHTML = '';
-        ALL_SLOTS.forEach(slot => {
-          const btn = document.createElement('button');
-          btn.innerText = slot;
-          btn.className = 'slot-btn';
-          if (booked.includes(slot)) { btn.classList.add('slot-booked'); btn.disabled = true; }
-          else if (unavail.includes(slot)) { btn.classList.add('slot-unavail'); btn.disabled = true; }
-          else {
-            btn.classList.add('slot-avail');
-            btn.onclick = () => {
-              grid.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('slot-selected'));
-              btn.classList.add('slot-selected');
-              selectedSlots[docId] = slot;
-            };
-          }
-          grid.appendChild(btn);
-        });
-      };
-  
-      window.bookSlot = async function(docId, docName, clinicName, fee) {
-        const date = document.getElementById(`date_${docId}`).value;
-        const timeSlot = selectedSlots[docId];
-        if (!date || !timeSlot) return alert('Date aur Green Time Slot chunein.');
-        const chk = await getDocs(query(collection(db, 'appointments'), where('doctorId', '==', docId), where('date', '==', date), where('timeSlot', '==', timeSlot)));
-        let already = false;
-        chk.forEach(c => { if (c.data().status !== 'Cancelled') already = true; });
-        if (already) { alert('Yeh slot abhi book ho chuka hai!'); return loadPatSlots(docId); }
-  
-        const pName = currentUserData.name;
-        const pPhone = currentUserData.phone || '';
-        const docRef = await addDoc(collection(db, 'appointments'), {
-          doctorId: docId, doctorName: docName, clinicName, fee,
-          patientId: currentUserData.uid, patientName: pName, patientPhone: pPhone,
-          date, timeSlot, status: 'Booked'
-        });
-  
-        const token = docRef.id.slice(-5).toUpperCase();
-        const banner = document.getElementById('bookingWaAlert');
-        banner.classList.remove('hidden');
-        banner.innerHTML = `<div style="font-size:15px; font-weight:700; color:#15803d;">Appointment Confirmed!</div>
-          <div style="font-size:13px; color:#1e293b; margin-top:4px;">Token: <strong>#${token}</strong> • ${docName} (${clinicName})</div>
-          <div style="font-size:13px; color:#1e293b;">Date: <strong>${date}</strong> • Time: <strong>${timeSlot}</strong> • Fee: ₹${fee}</div>
-          <div style="font-size:11px; color:#475569; margin-top:5px;">Clinic par dikhane ke liye is slip ka screenshot le lein.</div>`;
-  
-        loadPatSlots(docId);
-        loadPatientBookings();
-      };
-  
-      window.updateBookingStatus = async function(bkId, newStatus, roleView) {
-        await updateDoc(doc(db, 'appointments', bkId), { status: newStatus });
-        if (roleView === 'doctor') { loadDoctorBookings(); renderDoctorSlotGrid(); }
-        else { loadAdminBookings(); }
-      };
-  
-      function statusBadgeHtml(st) {
-        const cls = st === 'Completed' ? 'badge-completed' : st === 'Cancelled' ? 'badge-cancelled' : '';
-        return `<span class="badge ${cls}">${st}</span>`;
-      }
-      function getSlotTimestamp(dateStr, timeSlotStr) {
-        const idx = ALL_SLOTS.indexOf(timeSlotStr);
-        const mins = idx >= 0 ? idx * 15 : 0;
-        const hh = String(Math.floor(mins / 60)).padStart(2, '0');
-        const mm = String(mins % 60).padStart(2, '0');
-        return `${dateStr || '0000-00-00'}T${hh}:${mm}`;
-      }
+      const allowedSlots = getDoctorAllowedSlots(docData);
+      const visibleSlots = allowedSlots.filter(sl => !isPastSlotToday(dateStr, sl));
+
+      grid.innerHTML = visibleSlots.length === 0 ? '<p style="grid-column:1/-1; color:#64748b; text-align:center; padding:10px;">Aaj ke liye koi slot baaki nahi hai.</p>' : '';
+      visibleSlots.forEach(slot => {
+        const btn = document.createElement('button');
+        btn.innerText = slot;
+        btn.className = 'slot-btn';
+        if (booked.includes(slot)) { btn.classList.add('slot-booked'); btn.disabled = true; }
+        else if (unavail.includes(slot)) { btn.classList.add('slot-unavail'); btn.disabled = true; }
+        else {
+          btn.classList.add('slot-avail');
+          btn.onclick = () => {
+            grid.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('slot-selected'));
+            btn.classList.add('slot-selected');
+            selectedSlots[docId] = slot;
+          };
+        }
+        grid.appendChild(btn);
+      });
+    };
+
+    async function checkFreeFollowup(patientId, doctorId, targetDateStr, validityDays) {
+      if (!validityDays || validityDays <= 0) return { isFree: false, lastDate: '' };
+      const snap = await getDocs(query(collection(db, 'appointments'), where('patientId', '==', patientId), where('doctorId', '==', doctorId)));
+      let latestCompletedDate = '';
+      snap.forEach(d => {
+        const bk = d.data();
+        if (bk.status === 'Completed' && bk.date && bk.date <= targetDateStr) {
+          if (bk.date > latestCompletedDate) latestCompletedDate = bk.date;
+        }
+      });
+      if (!latestCompletedDate) return { isFree: false, lastDate: '' };
+      const p1 = latestCompletedDate.split('-');
+      const p2 = targetDateStr.split('-');
+      const d1 = new Date(Number(p1[0]), Number(p1[1]) - 1, Number(p1[2]));
+      const d2 = new Date(Number(p2[0]), Number(p2[1]) - 1, Number(p2[2]));
+      const diffDays = Math.floor((d2 - d1) / (1000 * 60 * 60 * 24));
+      return { isFree: diffDays >= 0 && diffDays <= validityDays, lastDate: latestCompletedDate };
+    }
+
+    window.bookSlot = async function(docId) {
+      const date = document.getElementById(`date_${docId}`).value;
+      const timeSlot = selectedSlots[docId];
+      const utr = (document.getElementById(`utr_${docId}`).value || '').trim();
+      if (!date || !timeSlot) return alert('Date aur Green Time Slot chunein.');
+      if (isPastSlotToday(date, timeSlot)) { alert('Yeh samay nikal chuka hai!'); return loadPatSlots(docId); }
+      if (utr.length < 6) return alert('Kripya sahi UPI Transaction ID / UTR Number darj karein.');
+
+      const chk = await getDocs(query(collection(db, 'appointments'), where('doctorId', '==', docId), where('date', '==', date), where('timeSlot', '==', timeSlot)));
+      let already = false;
+      chk.forEach(c => { if (c.data().status !== 'Cancelled') already = true; });
+      if (already) { alert('Yeh slot abhi book ho chuka hai!'); return loadPatSlots(docId); }
+
+      const docSnap = await getDoc(doc(db, 'users', docId));
+      const docInfo = docSnap.data();
+      const validityDays = Number(docInfo.followupDays || 0);
+      const followRes = await checkFreeFollowup(currentUserData.uid, docId, date, validityDays);
+
+      const applicableDocFee = followRes.isFree ? 0 : Number(docInfo.fee || 0);
+      const feeNote = followRes.isFree
+        ? `₹0 (Free Follow-up - Valid within ${validityDays} days of visit on ${followRes.lastDate})`
+        : `₹${applicableDocFee} (To be paid at Clinic)`;
+
+      const docRef = await addDoc(collection(db, 'appointments'), {
+        doctorId: docId,
+        doctorName: docInfo.name,
+        clinicName: docInfo.clinicName || '',
+        fee: applicableDocFee,
+        originalFee: Number(docInfo.fee || 0),
+        isFollowupFree: followRes.isFree,
+        followupNote: feeNote,
+        bookingFee: BOOKING_FEE,
+        utrNumber: utr,
+        patientId: currentUserData.uid,
+        patientName: currentUserData.name,
+        patientPhone: currentUserData.phone || '',
+        date,
+        timeSlot,
+        status: 'Pending Verification'
+      });
+
+      const token = docRef.id.slice(-5).toUpperCase();
+      const banner = document.getElementById('bookingWaAlert');
+      banner.classList.remove('hidden');
+      banner.innerHTML = `<div style="font-size:15px; font-weight:700; color:#15803d;">Appointment Submitted (Payment Verification Pending)</div>
+        <div style="font-size:13px; color:#1e293b; margin-top:4px;">Token: <strong>#${token}</strong> • ${docInfo.name} (${docInfo.clinicName})</div>
+        <div style="font-size:13px; color:#1e293b;">Date: <strong>${date}</strong> • Time: <strong>${timeSlot}</strong></div>
+        <div style="font-size:12px; color:#0f294a; margin-top:4px;">Online Booking Fee: <strong>₹${BOOKING_FEE} Paid</strong> (UTR: ${utr})</div>
+        <div style="font-size:12px; color:#b45309; font-weight:600; margin-top:2px;">Clinic Consultation Fee: ${feeNote}</div>
+        <div style="font-size:11px; color:#475569; margin-top:5px;">Clinic par dikhane ke liye is slip ka screenshot le lein.</div>`;
+
+      loadPatSlots(docId);
+      loadPatientBookings();
+    };
+
+    window.updateBookingStatus = async function(bkId, newStatus, roleView) {
+      await updateDoc(doc(db, 'appointments', bkId), { status: newStatus });
+      if (roleView === 'doctor') { loadDoctorBookings(); renderDoctorSlotGrid(); }
+      else { loadAdminBookings(); }
+    };
+
+    function statusBadgeHtml(st) {
+      const cls = st === 'Completed' ? 'badge-completed' : st === 'Cancelled' ? 'badge-cancelled' : st === 'Pending Verification' ? 'badge-pending' : '';
+      return `<span class="badge ${cls}">${st}</span>`;
+    }
+
+    function getSlotTimestamp(dateStr, timeSlotStr) {
+      const idx = ALL_SLOTS.indexOf(timeSlotStr);
+      const mins = idx >= 0 ? idx * 15 : 0;
+      const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+      const mm = String(mins % 60).padStart(2, '0');
+      return `${dateStr || '0000-00-00'}T${hh}:${mm}`;
+    }
 
     async function loadPatientBookings() {
       const box = document.getElementById('patientBookings');
@@ -567,10 +759,14 @@ async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
       box.innerHTML = pList.length === 0 ? '<p>Koi appointment nahi hai.</p>' : '';
       pList.forEach(bk => {
         const token = bk.id.slice(-5).toUpperCase();
-        box.innerHTML += `<div class="card"><strong>${bk.doctorName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span><p>${bk.clinicName ? bk.clinicName + ' • ' : ''}Date: ${bk.date} ${bk.timeSlot ? '• Time: <b>' + bk.timeSlot + '</b>' : ''}</p></div>`;
+        const feeDisplay = bk.followupNote ? bk.followupNote : `₹${bk.fee || 0}`;
+        box.innerHTML += `<div class="card">
+          <strong>${bk.doctorName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
+          <p>${bk.clinicName ? bk.clinicName + ' • ' : ''}Date: ${bk.date} ${bk.timeSlot ? '• Time: <b>' + bk.timeSlot + '</b>' : ''}</p>
+          <p style="font-size:12px; color:#0f294a;">Clinic Fee: <b>${feeDisplay}</b> ${bk.bookingFee ? '• Booking Fee: ₹' + bk.bookingFee : ''}</p>
+        </div>`;
       });
     }
-
     window.loadDoctorBookings = async function() {
       const box = document.getElementById('doctorBookings');
       const filterEl = document.getElementById('docBookingFilterDate');
@@ -588,9 +784,16 @@ async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
         box.innerHTML = list.length === 0 ? `<p>${filterDate ? filterDate + ' ke liye koi appointment nahi hai.' : 'Koi appointment nahi hai.'}</p>` : '';
         list.forEach(bk => {
           const token = bk.id.slice(-5).toUpperCase();
-          const msg = `Namaste ${bk.patientName}, aapka ${bk.doctorName} ke saath ${bk.date} (${bk.timeSlot || ''}) ka appointment (Token #${token}) status ab *${bk.status}* hai.`;
-          box.innerHTML += `<div class="card"><strong>Patient: ${bk.patientName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span><p>Date: ${bk.date} ${bk.timeSlot ? '• Time: <b>' + bk.timeSlot + '</b>' : ''}</p><div class="btn-row"><button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','doctor')">Complete</button><button class="btn-danger" onclick="updateBookingStatus('${bk.id}','Cancelled','doctor')">Cancel</button></div></div>`;
-
+          const feeDisplay = bk.followupNote ? bk.followupNote : `₹${bk.fee || 0}`;
+          box.innerHTML += `<div class="card">
+            <strong>Patient: ${bk.patientName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
+            <p>Date: ${bk.date} ${bk.timeSlot ? '• Time: <b>' + bk.timeSlot + '</b>' : ''}</p>
+            <p style="font-size:12px; color:#15803d;">Clinic Fee: <b>${feeDisplay}</b></p>
+            <div class="btn-row">
+              <button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','doctor')">Complete</button>
+              <button class="btn-danger" onclick="updateBookingStatus('${bk.id}','Cancelled','doctor')">Cancel</button>
+            </div>
+          </div>`;
         });
       } catch (err) {
         box.innerHTML = `<p style="color:#dc2626;">Error: ${err.message}</p>`;
@@ -616,8 +819,9 @@ async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
       loadAdminBookings();
     };
 
-        window.loadAdminBookings = async function() {
+    window.loadAdminBookings = async function() {
       const bBox = document.getElementById('adminBookingsList');
+      const revBox = document.getElementById('adminRevenueBox');
       const adminFilterEl = document.getElementById('adminBookingFilterDate');
       const adminFilterDate = adminFilterEl ? adminFilterEl.value.trim() : '';
       bBox.innerHTML = 'Loading...';
@@ -627,20 +831,54 @@ async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
         dSnap.forEach(d => { docPhones[d.id] = d.data().phone || ''; });
 
         const bSnap = await getDocs(collection(db, 'appointments'));
-        let bList = [];
-        bSnap.forEach(b => bList.push({ id: b.id, ...b.data() }));
-        if (adminFilterDate) {
-          bList = bList.filter(bk => (bk.date || '').trim() === adminFilterDate);
+        let allList = [];
+        let totalVerifiedCount = 0;
+        let totalEarnings = 0;
+        let pendingVerifyCount = 0;
+
+        bSnap.forEach(b => {
+          const item = { id: b.id, ...b.data() };
+          allList.push(item);
+          if (item.status === 'Booked' || item.status === 'Completed') {
+            totalVerifiedCount++;
+            totalEarnings += Number(item.bookingFee || 0);
+          } else if (item.status === 'Pending Verification') {
+            pendingVerifyCount++;
+          }
+        });
+
+        if (revBox) {
+          revBox.innerHTML = `<h3 style="margin:0 0 6px; color:#1e3a8a;">Admin Commission & Booking Summary</h3>
+            <p style="font-size:13px; color:#1e293b;">Verified Bookings: <strong>${totalVerifiedCount}</strong> • Total Booking Fee Earned: <strong style="color:#15803d;">₹${totalEarnings}</strong></p>
+            <p style="font-size:12px; color:#b45309;">Pending UPI Verification: <strong>${pendingVerifyCount}</strong></p>`;
         }
+
+        let bList = adminFilterDate ? allList.filter(bk => (bk.date || '').trim() === adminFilterDate) : allList;
         bList.sort((a, b) => getSlotTimestamp(b.date, b.timeSlot).localeCompare(getSlotTimestamp(a.date, a.timeSlot)));
 
         bBox.innerHTML = bList.length === 0 ? `<p>${adminFilterDate ? adminFilterDate + ' ke liye koi appointment nahi hai.' : 'Koi appointment nahi hai.'}</p>` : '';
         bList.forEach(bk => {
           const token = bk.id.slice(-5).toUpperCase();
-          const patMsg = `Namaste ${bk.patientName}, aapka ${bk.doctorName} ke saath ${bk.date} (${bk.timeSlot || ''}) ka appointment (Token #${token}) status *${bk.status}* hai.`;
-          const docMsg = `Namaste ${bk.doctorName}, aapke clinic par Patient *${bk.patientName}* ka appointment (Token #${token}) Date: ${bk.date} (${bk.timeSlot || ''}) par *${bk.status}* hai.`;
+          const feeDisplay = bk.followupNote ? bk.followupNote : `₹${bk.fee || 0}`;
+          const patMsg = `Namaste ${bk.patientName}, aapka ${bk.doctorName} ke saath ${bk.date} (${bk.timeSlot || ''}) ka appointment (Token #${token}) confirm ho gaya hai. Status: *${bk.status}*. Clinic Fee: ${feeDisplay}`;
+          const docMsg = `Namaste ${bk.doctorName}, aapke clinic par Patient *${bk.patientName}* ka appointment (Token #${token}) Date: ${bk.date} (${bk.timeSlot || ''}) par *${bk.status}* hai. Clinic Fee: ${feeDisplay}`;
           const dPhone = docPhones[bk.doctorId] || '';
-          bBox.innerHTML += `<div class="card"><strong>${bk.patientName}</strong> → ${bk.doctorName} ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span><p>Date: ${bk.date} ${bk.timeSlot ? '(' + bk.timeSlot + ')' : ''}</p><div class="btn-row"><button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','admin')">Complete</button><button class="btn-danger" onclick="updateBookingStatus('${bk.id}','Cancelled','admin')">Cancel</button><a class="btn-wa" target="_blank" href="${makeWaLink(bk.patientPhone, patMsg)}">WA Patient</a><a class="btn-wa" style="background:#0d9488;" target="_blank" href="${makeWaLink(dPhone, docMsg)}">WA Doctor</a></div></div>`;
+          const verifyBtn = bk.status === 'Pending Verification'
+            ? `<button class="btn-primary" style="width:auto; margin:0; padding:7px 11px; font-size:12px;" onclick="updateBookingStatus('${bk.id}','Booked','admin')">Verify & Book</button>`
+            : '';
+
+          bBox.innerHTML += `<div class="card">
+            <strong>${bk.patientName}</strong> → ${bk.doctorName} ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
+            <p>Date: ${bk.date} ${bk.timeSlot ? '(' + bk.timeSlot + ')' : ''}</p>
+            <p style="font-size:12px; color:#0f294a;">Booking Fee: <b>₹${bk.bookingFee || 0}</b> ${bk.utrNumber ? '(UTR: <b>' + bk.utrNumber + '</b>)' : ''} • Clinic Fee: <b>${feeDisplay}</b></p>
+            <div class="btn-row">
+              ${verifyBtn}
+              <button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','admin')">Complete</button>
+              <button class="btn-danger" onclick="updateBookingStatus('${bk.id}','Cancelled','admin')">Cancel</button>
+              <a class="btn-wa" target="_blank" href="${makeWaLink(bk.patientPhone, patMsg)}">WA Patient</a>
+              <a class="btn-wa" style="background:#0d9488;" target="_blank" href="${makeWaLink(dPhone, docMsg)}">WA Doctor</a>
+            </div>
+          </div>`;
         });
       } catch (err) {
         bBox.innerHTML = `<p style="color:#dc2626;">Error: ${err.message}</p>`;
@@ -651,5 +889,3 @@ async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
   </script>
 </body>
 </html>
-
-    
