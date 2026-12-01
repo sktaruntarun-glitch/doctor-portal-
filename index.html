@@ -615,7 +615,15 @@ window.renderDoctorSlotGrid = () => buildSlotControlGrid(window.currentDoctorId,
     };
 
     window.loadPatSlots = async function(docId) {
-      const dateStr = document.getElementById(`date_${docId}`).value;
+      const dateInput = document.getElementById(`date_${docId}`);
+let dateStr = dateInput.value;
+const maxAllowed = new Date(Date.now() + 4 * 86400000).toLocaleDateString('en-CA');
+if (dateStr > maxAllowed) {
+  alert('Booking sirf aane wale 5 dino tak hi uplabdh hai.');
+  dateInput.value = todayStr();
+  dateStr = todayStr();
+}
+
       const grid = document.getElementById(`grid_${docId}`);
       const payBox = document.getElementById(`payBox_${docId}`);
       if (payBox) payBox.classList.add('hidden');
