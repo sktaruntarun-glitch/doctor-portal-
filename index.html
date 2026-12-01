@@ -589,7 +589,8 @@ window.renderDoctorSlotGrid = () => buildSlotControlGrid(window.currentDoctorId,
         const div = document.createElement('div');
         div.className = 'card';
         div.innerHTML = `${renderDoctorCardHeader(info)}
-          <input type="date" id="date_${info.id}" value="${todayStr()}" min="${todayStr()}" onchange="loadPatSlots('${info.id}')" />
+          <input type="date" id="date_${info.id}" value="${todayStr()}" min="${todayStr()}" max="${new Date(Date.now() + 4 * 86400000).toLocaleDateString('en-CA')}" onchange="loadPatSlots('${info.id}')" />
+
           <div id="grid_${info.id}" class="slot-grid"></div>
           <button class="btn-primary" onclick="openPayBox('${info.id}')">Proceed to Pay Booking Fee (₹${BOOKING_FEE})</button>
           <div id="payBox_${info.id}" class="hidden" style="margin-top:10px; padding:12px; background:#eff6ff; border:1.5px solid #93c5fd; border-radius:10px; text-align:center;">
