@@ -809,13 +809,15 @@ pList = pList.filter(bk => (bk.date || '').trim() >= todayStr());
             <strong>Patient: ${bk.patientName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
             <p>Date: ${bk.date} ${bk.timeSlot ? '• Time: <b>' + bk.timeSlot + '</b>' : ''}</p>
             <p style="font-size:12px; color:#15803d;">Clinic Fee: <b>${feeDisplay}</b></p>
+             ${(bk.status !== 'Completed' && bk.status !== 'Cancelled') ? `
             <div class="btn-row">
               <button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','doctor')">Complete</button>
               <button class="btn-warning" onclick="openRescheduleBox('${bk.id}','${bk.doctorId}','${bk.date}','doctor')">Reschedule</button>
               <button class="btn-danger" onclick="if(confirm('Kya aap waqai cancel karna chahte hain?')) updateBookingStatus('${bk.id}','Cancelled','doctor')">Cancel</button>
             </div>
             <div id="resBox_doctor_${bk.id}" class="hidden" style="margin-top:8px; padding:10px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px;"></div>
-          </div>`;
+            ` : ''}
+            </div>`;
         });
       } catch (err) {
         box.innerHTML = `<p style="color:#dc2626;">Error: ${err.message}</p>`;
