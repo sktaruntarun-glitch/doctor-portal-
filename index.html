@@ -64,19 +64,24 @@
         <button id="tabRegister" class="tab-btn active" onclick="switchMode('register')">Register</button>
         <button id="tabLogin" class="tab-btn" onclick="switchMode('login')">Login</button>
       </div>
-      <div id="roleDiv">
+           <div id="roleDiv">
         <label>Account Type:</label>
-        <select id="roleSelect" onchange="toggleDoctorFields()">
-          <option value="patient">Patient</option>
-          <option value="doctor" selected>Doctor</option>
+        <select id="roleSelect" onchange="toggleRoleFields()">
+          <option value="patient">Patient (Sirf Mobile No. se)</option>
+          <option value="doctor" selected>Doctor / Admin</option>
         </select>
       </div>
-      <div id="registerNameDiv">
+      <div id="namePhoneDiv">
         <input type="text" id="fullName" placeholder="Poora Naam" />
         <input type="tel" id="phone" placeholder="WhatsApp Mobile No. (10 digits)" maxlength="10" />
       </div>
-      <input type="email" id="email" placeholder="Email Address" />
-      <input type="password" id="password" placeholder="Password (6+ digits)" />
+      <div id="emailPassDiv">
+        <input type="email" id="email" placeholder="Email Address" />
+        <input type="password" id="password" placeholder="Password (6+ digits)" />
+        <div id="forgotWrap" class="hidden" style="text-align:right; margin:-4px 0 10px;">
+          <a href="javascript:void(0)" onclick="forgotPassword()" style="font-size:12px; color:#1d63dc; font-weight:600; text-decoration:none;">Forgot Password?</a>
+        </div>
+      </div>
       <div id="doctorFields">
         <input type="text" id="specialization" placeholder="Degree / Specialization" />
         <input type="text" id="experience" placeholder="Experience - e.g. 10 Years (Optional)" />
@@ -217,31 +222,38 @@
     </div>
   </div>
 <script>
-    let authMode = 'register';
-    function switchMode(m) {
-      authMode = m;
+        let authMode = 'register';
+
+    function toggleRoleFields() {
+      const role = document.getElementById('roleSelect').value;
+      const isPatient = role === 'patient';
+      const isReg = authMode === 'register';
+
+      document.getElementById('namePhoneDiv').classList.toggle('hidden', !isPatient && !isReg);
+      document.getElementById('fullName').classList.toggle('hidden', !isReg);
+      document.getElementById('phone').classList.remove('hidden');
+
+      document.getElementById('emailPassDiv').classList.toggle('hidden', isPatient);
+      document.getElementById('forgotWrap').classList.toggle('hidden', isPatient || isReg);
+      document.getElementById('doctorFields').classList.toggle('hidden', isPatient || !isReg);
+    }
+
+    function switchMode(mode) {
+      authMode = mode;
+      document.getElementById('tabRegister').classList.toggle('active', mode === 'register');
+      document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
+      document.getElementById('submitBtn').innerText = mode === 'register' ? 'Register Karein' : 'Login Karein';
       document.getElementById('messageBox').innerText = '';
-      const isReg = m === 'register';
-      document.getElementById('tabRegister').classList.toggle('active', isReg);
-      document.getElementById('tabLogin').classList.toggle('active', !isReg);
-      document.getElementById('roleDiv').classList.toggle('hidden', !isReg);
-      document.getElementById('registerNameDiv').classList.toggle('hidden', !isReg);
-      document.getElementById('submitBtn').innerText = isReg ? 'Register Karein' : 'Login Karein';
-      toggleDoctorFields();
+      toggleRoleFields();
     }
-    function toggleDoctorFields() {
-      const show = authMode === 'register' && document.getElementById('roleSelect').value === 'doctor';
-      document.getElementById('doctorFields').classList.toggle('hidden', !show);
-    }
-    function toggleEditProfile() {
-      document.getElementById('doctorEditBox').classList.toggle('hidden');
-    }
+
   </script>
 
   
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
     import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, updateDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -352,44 +364,102 @@
       </div>`;
     }
 
+        window.forgotPassword = async function() {
+      const msg = document.getElementById('messageBox');
+      const email = document.getElementById('email').value.trim();
+      if (!email) {
+        msg.style.color = '#dc2626';
+        msg.innerText = 'Pehle apna registered Email Address likhein, phir Forgot Password dabayein.';
+        return;
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        msg.style.color = '#16a34a';
+        msg.innerText = 'Password reset link aapke email par bhej diya gaya hai! (Spam folder bhi check karein)';
+      } catch (e) {
+        msg.style.color = '#dc2626';
+        msg.innerText = 'Error: ' + e.message;
+      }
+    };
+
     window.handleAuth = async function() {
       const msg = document.getElementById('messageBox');
+      msg.style.color = '#dc2626';
       msg.innerText = 'Please wait...';
-      const email = document.getElementById('email').value.trim();
-      const password = document.getElementById('password').value.trim();
-      if (!email || !password) return (msg.innerText = 'Email aur Password bharein.');
+      const role = document.getElementById('roleSelect').value;
+
       try {
+        if (role === 'patient') {
+          const phone = document.getElementById('phone').value.replace(/\D/g, '').slice(-10);
+          if (phone.length !== 10) return (msg.innerText = 'Sahi 10-digit Mobile Number bharein.');
+          const pseudoEmail = `${phone}@mediconnect.local`;
+          const pseudoPass = `MC_${phone}_2026`;
+
+          if (authMode === 'register') {
+            const name = document.getElementById('fullName').value.trim();
+            if (!name) return (msg.innerText = 'Apna Poora Naam bharein.');
+            try {
+              const cred = await createUserWithEmailAndPassword(auth, pseudoEmail, pseudoPass);
+              await setDoc(doc(db, 'users', cred.user.uid), { name, phone, email: pseudoEmail, role: 'patient' });
+            } catch (err) {
+              if (err.code === 'auth/email-already-in-use') {
+                await signInWithEmailAndPassword(auth, pseudoEmail, pseudoPass);
+              } else {
+                throw err;
+              }
+            }
+          } else {
+            try {
+              await signInWithEmailAndPassword(auth, pseudoEmail, pseudoPass);
+            } catch (err) {
+              if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
+                return (msg.innerText = 'Is mobile number se account nahi bana hai. Upar "Register" tab par click karke naam aur number bharein.');
+              }
+              throw err;
+            }
+          }
+          msg.innerText = '';
+          return;
+        }
+
+        // Doctor / Admin Auth
+        const email = document.getElementById('email').value.trim();
+        const password = document.getElementById('password').value.trim();
+        if (!email || !password) return (msg.innerText = 'Email aur Password bharein.');
+
         if (authMode === 'register') {
           const name = document.getElementById('fullName').value.trim();
           const phone = document.getElementById('phone').value.trim();
-          const role = document.getElementById('roleSelect').value;
           if (!name || phone.length < 10) return (msg.innerText = 'Naam aur 10-digit WhatsApp number bharein.');
-          let userData = { name, phone, email, role };
-          if (role === 'doctor') {
-            const specialization = document.getElementById('specialization').value.trim();
-            const experience = document.getElementById('experience').value.trim();
-            const clinicName = document.getElementById('clinicName').value.trim();
-            const clinicAddress = document.getElementById('clinicAddress').value.trim();
-            const mapLink = document.getElementById('mapLink').value.trim();
-            const photoUrl = document.getElementById('photoUrl').value.trim();
-            const regNumber = document.getElementById('regNumber').value.trim();
-            const fee = document.getElementById('fee').value.trim();
-            if (!specialization || !clinicName || !clinicAddress || !regNumber || !fee) return (msg.innerText = 'Doctor ki saari zaroori detail (Address sahit) bharein.');
-            userData = {
-              ...userData, specialization, experience, clinicName, clinicAddress,
-              mapLink, photoUrl, regNumber, fee, followupDays: 15,
-              startTime: '9:00 AM', endTime: '8:00 PM', offDays: [], holidays: '',
-              approved: false, unavailableSlots: {}
-            };
+          const specialization = document.getElementById('specialization').value.trim();
+          const experience = document.getElementById('experience').value.trim();
+          const clinicName = document.getElementById('clinicName').value.trim();
+          const clinicAddress = document.getElementById('clinicAddress').value.trim();
+          const mapLink = document.getElementById('mapLink').value.trim();
+          const photoUrl = document.getElementById('photoUrl').value.trim();
+          const regNumber = document.getElementById('regNumber').value.trim();
+          const fee = document.getElementById('fee').value.trim();
+          if (!specialization || !clinicName || !clinicAddress || !regNumber || !fee) {
+            return (msg.innerText = 'Doctor ki saari zaroori detail (Address sahit) bharein.');
           }
+          const userData = {
+            name, phone, email, role: 'doctor',
+            specialization, experience, clinicName, clinicAddress,
+            mapLink, photoUrl, regNumber, fee, followupDays: 15,
+            startTime: '9:00 AM', endTime: '8:00 PM', offDays: [], holidays: '',
+            approved: false, unavailableSlots: {}
+          };
           const cred = await createUserWithEmailAndPassword(auth, email, password);
           await setDoc(doc(db, 'users', cred.user.uid), userData);
         } else {
           await signInWithEmailAndPassword(auth, email, password);
         }
         msg.innerText = '';
-      } catch (e) { msg.innerText = e.message; }
+      } catch (e) {
+        msg.innerText = e.message;
+      }
     };
+
 onAuthStateChanged(auth, async (user) => {
       if (!user) {
         document.getElementById('authSection').classList.remove('hidden');
