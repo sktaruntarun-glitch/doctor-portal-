@@ -257,7 +257,7 @@
     // === APNA UPI ID AUR BOOKING FEE YAHAN SET KAREIN ===
     const ADMIN_UPI_ID = "sktarun.tarun@oksbi";
     const ADMIN_NAME = "MediConnect";
-    const BOOKING_FEE = 12;
+    const BOOKING_FEE = 15;
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -499,9 +499,19 @@ onAuthStateChanged(auth, async (user) => {
       }
     };
 
-    async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
+        async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
       const grid = document.getElementById(gridElId);
       if (!docId || !dateStr) return;
+
+      const inputId = gridElId === 'adminSlotGrid' ? 'adminManageDate' : 'docManageDate';
+      const dateInput = document.getElementById(inputId);
+      const maxAllowed = new Date(Date.now() + 4 * 86400000).toLocaleDateString('en-CA');
+      if (dateStr < todayStr() || dateStr > maxAllowed) {
+        alert('Slot control sirf aaj se aane wale 5 dino tak hi uplabdh hai.');
+        if (dateInput) dateInput.value = todayStr();
+        dateStr = todayStr();
+      }
+
       grid.innerHTML = 'Loading...';
       const uSnap = await getDoc(doc(db, 'users', docId));
       const docData = uSnap.data();
@@ -842,7 +852,7 @@ pList = pList.filter(bk => (bk.date || '').trim() >= todayStr());
       });
     })();
 
-    window.openRescheduleBox = async function(bkId, docId, currDate, roleView) {
+    window.openRescheduleBox= async function(bkId, docId, currDate, roleView) {
       const box = document.getElementById(`resBox_${roleView}_${bkId}`);
       if (!box) return;
       if (!box.classList.contains('hidden')) {
@@ -863,35 +873,39 @@ pList = pList.filter(bk => (bk.date || '').trim() >= todayStr());
       loadRescheduleSlots(bkId, docId, roleView);
     };
 
-    window.loadRescheduleSlots = async function(bkId, docId, roleView) {
+        window.loadRescheduleSlots = async function(bkId, docId, roleView) {
       const dateVal = document.getElementById(`resDate_${roleView}_${bkId}`).value;
       const sel = document.getElementById(`resSlot_${roleView}_${bkId}`);
       sel.innerHTML = '<option value="">Loading...</option>';
 
-      const uSnap = await getDoc(doc(db, 'users', docId));
-      const docData = uSnap.data() || {};
-      if (isClinicClosedOnDate(docData, dateVal)) {
-        sel.innerHTML = '<option value="">Is din clinic band hai</option>';
-        return;
-      }
-
-      const bSnap = await getDocs(query(collection(db, 'appointments'), where('doctorId', '==', docId)));
-      const booked = new Set();
-      bSnap.forEach(d => {
-        const b = d.data();
-        if (d.id !== bkId && b.date === dateVal && b.status !== 'Cancelled' && b.timeSlot) {
-          booked.add(b.timeSlot);
+      try {
+        const uSnap = await getDoc(doc(db, 'users', docId));
+        const docData = uSnap.data() || {};
+        if (isClinicClosedOnDate(docData, dateVal)) {
+          sel.innerHTML = '<option value="">Is din clinic band hai</option>';
+          return;
         }
-      });
 
-      const blocked = new Set((docData.blockedSlots && docData.blockedSlots[dateVal]) || []);
-      const allSlots = generateClinicSlots(docData.openTime || '09:00', docData.closeTime || '20:00');
-      const freeSlots = allSlots.filter(s => !booked.has(s) && !blocked.has(s));
+        const bSnap = await getDocs(query(collection(db, 'appointments'), where('doctorId', '==', docId), where('date', '==', dateVal)));
+        const booked = new Set();
+        bSnap.forEach(d => {
+          const b = d.data();
+          if (d.id !== bkId && b.status !== 'Cancelled' && b.timeSlot) {
+            booked.add(b.timeSlot);
+          }
+        });
 
-      if (freeSlots.length === 0) {
-        sel.innerHTML = '<option value="">Koi khaali slot nahi bacha</option>';
-      } else {
-        sel.innerHTML = freeSlots.map(s => `<option value="${s}">${s}</option>`).join('');
+        const unavail = new Set((docData.unavailableSlots || {})[dateVal] || []);
+        const allSlots = getDoctorAllowedSlots(docData);
+        const freeSlots = allSlots.filter(s => !booked.has(s) && !unavail.has(s));
+
+        if (freeSlots.length === 0) {
+          sel.innerHTML = '<option value="">Koi khaali slot nahi bacha</option>';
+        } else {
+          sel.innerHTML = freeSlots.map(s => `<option value="${s}">${s}</option>`).join('');
+        }
+      } catch (err) {
+        sel.innerHTML = `<option value="">Error: ${err.message}</option>`;
       }
     };
 
