@@ -594,9 +594,14 @@ onAuthStateChanged(auth, async (user) => {
       const booked = [];
       bkSnap.forEach(b => { if (b.data().timeSlot && b.data().status !== 'Cancelled') booked.push(b.data().timeSlot); });
 
-      const allowedSlots = getDoctorAllowedSlots(docData);
+            const allowedSlots = getDoctorAllowedSlots(docData).filter(slot => !isPastSlotToday(dateStr, slot));
       grid.innerHTML = '';
+      if (allowedSlots.length === 0) {
+        grid.innerHTML = '<p style="grid-column:1/-1; color:#64748b; font-weight:600; text-align:center;">Aaj ke sabhi slots ka samay guzar chuka hai.</p>';
+        return;
+      }
       allowedSlots.forEach(slot => {
+
         const btn = document.createElement('button');
         btn.innerText = slot;
         btn.className = 'slot-btn';
