@@ -201,6 +201,59 @@
         <div id="adminRevenueBox" class="card" style="background:#eff6ff; border-color:#93c5fd;"></div>
         <h3>Registered Doctors (Approval)</h3>
         <div id="adminDoctorsList">Loading...</div>
+                <div id="adminDoctorEditBox" class="card hidden" style="background:#f8fafc; border:1.5px solid #93c5fd;">
+          <h3>Edit Doctor Profile & Timing (Admin)</h3>
+          <input type="hidden" id="admEditDocId" />
+          <label>Doctor Name:</label>
+          <input type="text" id="admEditName" placeholder="Doctor Name" />
+          <label>WhatsApp Mobile No. (10 digits):</label>
+          <input type="tel" id="admEditPhone" placeholder="Mobile Number" maxlength="10" />
+          <label>Degree / Specialization:</label>
+          <input type="text" id="admEditSpecialization" placeholder="e.g. DHMS, MBBS" />
+          <label>Experience:</label>
+          <input type="text" id="admEditExperience" placeholder="e.g. 15 Years" />
+          <label>Clinic Name:</label>
+          <input type="text" id="admEditClinicName" placeholder="Clinic Name" />
+          <label>Clinic Address:</label>
+          <input type="text" id="admEditAddress" placeholder="Clinic Address" />
+          <label>Google Maps Link:</label>
+          <input type="url" id="admEditMapLink" placeholder="Google Maps Link" />
+          <label>Doctor Photo URL (imgbb link):</label>
+          <input type="url" id="admEditPhotoUrl" placeholder="Doctor Photo URL" />
+          <label>Registration No.:</label>
+          <input type="text" id="admEditRegNumber" placeholder="Registration No." />
+          <label>Consultation Fee (₹):</label>
+          <input type="number" id="admEditFee" placeholder="Fee (₹)" />
+          <label>Free Follow-up Validity (Days - e.g. 15):</label>
+          <input type="number" id="admEditFollowupDays" placeholder="0 (if no free follow-up)" min="0" />
+          <div style="display:flex; gap:8px;">
+            <div style="flex:1;">
+              <label>Clinic Start Time:</label>
+              <select id="admEditStartTime"></select>
+            </div>
+            <div style="flex:1;">
+              <label>Clinic End Time:</label>
+              <select id="admEditEndTime"></select>
+            </div>
+          </div>
+          <label>Weekly Off Days (Select closed days):</label>
+          <div id="admEditOffDaysWrap" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; font-size:12px;">
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:500;"><input type="checkbox" value="0" style="width:auto; margin:0;"> Sun</label>
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:500;"><input type="checkbox" value="1" style="width:auto; margin:0;"> Mon</label>
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:500;"><input type="checkbox" value="2" style="width:auto; margin:0;"> Tue</label>
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:500;"><input type="checkbox" value="3" style="width:auto; margin:0;"> Wed</label>
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:500;"><input type="checkbox" value="4" style="width:auto; margin:0;"> Thu</label>
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:500;"><input type="checkbox" value="5" style="width:auto; margin:0;"> Fri</label>
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:500;"><input type="checkbox" value="6" style="width:auto; margin:0;"> Sat</label>
+          </div>
+          <label>Specific Holiday Dates (YYYY-MM-DD, comma separated):</label>
+          <input type="text" id="admEditHolidays" placeholder="e.g. 2026-12-25, 2027-01-01" />
+          <div class="btn-row">
+            <button class="btn-primary" style="flex:1; margin:0;" onclick="saveAdminDoctorEdit()">Save Changes</button>
+            <button class="btn-danger" style="padding:12px;" onclick="document.getElementById('adminDoctorEditBox').classList.add('hidden')">Cancel</button>
+          </div>
+        </div>
+
         <div class="card" style="margin-top:14px;">
           <h3>Live Slot Monitor & Control</h3>
           <select id="adminDocSelect" onchange="renderAdminSlotGrid()"></select>
@@ -904,6 +957,88 @@
     window.toggleApprove = async function(id, st) { await updateDoc(doc(db, 'users', id), { approved: !st }); loadAdminData(); };
     window.delDoc = async function(id, name) { if (confirm(`Delete ${name}?`)) { await deleteDoc(doc(db, 'users', id)); loadAdminData(); } };
 
+        window.openAdminDoctorEdit = async function(docId) {
+      const box = document.getElementById('adminDoctorEditBox');
+      const sEl = document.getElementById('admEditStartTime');
+      const eEl = document.getElementById('admEditEndTime');
+      if (sEl && eEl && sEl.options.length === 0) {
+        ALL_SLOTS.forEach(sl => {
+          sEl.innerHTML += `<option value="${sl}">${sl}</option>`;
+          eEl.innerHTML += `<option value="${sl}">${sl}</option>`;
+        });
+      }
+      const snap = await getDoc(doc(db, 'users', docId));
+      if (!snap.exists()) return;
+      const d = snap.data();
+
+      document.getElementById('admEditDocId').value = docId;
+      document.getElementById('admEditName').value = d.name || '';
+      document.getElementById('admEditPhone').value = d.phone || '';
+      document.getElementById('admEditSpecialization').value = d.specialization || '';
+      document.getElementById('admEditExperience').value = d.experience || '';
+      document.getElementById('admEditClinicName').value = d.clinicName || '';
+      document.getElementById('admEditAddress').value = d.clinicAddress || '';
+      document.getElementById('admEditMapLink').value = d.mapLink || '';
+      document.getElementById('admEditPhotoUrl').value = d.photoUrl || '';
+      document.getElementById('admEditRegNumber').value = d.regNumber || '';
+      document.getElementById('admEditFee').value = d.fee || '';
+      document.getElementById('admEditFollowupDays').value = d.followupDays ?? 15;
+      document.getElementById('admEditStartTime').value = d.startTime || '9:00 AM';
+      document.getElementById('admEditEndTime').value = d.endTime || '8:00 PM';
+      document.getElementById('admEditHolidays').value = d.holidays || '';
+
+      const offArr = Array.isArray(d.offDays) ? d.offDays.map(String) : [];
+      document.querySelectorAll('#admEditOffDaysWrap input[type="checkbox"]').forEach(cb => {
+        cb.checked = offArr.includes(cb.value);
+      });
+
+      box.classList.remove('hidden');
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    window.saveAdminDoctorEdit = async function() {
+      const docId = document.getElementById('admEditDocId').value;
+      if (!docId) return;
+      const name = document.getElementById('admEditName').value.trim();
+      const phone = document.getElementById('admEditPhone').value.trim();
+      const specialization = document.getElementById('admEditSpecialization').value.trim();
+      const experience = document.getElementById('admEditExperience').value.trim();
+      const clinicName = document.getElementById('admEditClinicName').value.trim();
+      const clinicAddress = document.getElementById('admEditAddress').value.trim();
+      const mapLink = document.getElementById('admEditMapLink').value.trim();
+      const photoUrl = document.getElementById('admEditPhotoUrl').value.trim();
+      const regNumber = document.getElementById('admEditRegNumber').value.trim();
+      const fee = document.getElementById('admEditFee').value.trim();
+      const followupDays = Number(document.getElementById('admEditFollowupDays').value || 0);
+      const startTime = document.getElementById('admEditStartTime').value;
+      const endTime = document.getElementById('admEditEndTime').value;
+      const holidays = document.getElementById('admEditHolidays').value.trim();
+      const offDays = [];
+      document.querySelectorAll('#admEditOffDaysWrap input[type="checkbox"]:checked').forEach(cb => offDays.push(cb.value));
+
+      if (!name || phone.length < 10 || !specialization || !clinicName || !clinicAddress || !regNumber || !fee) {
+        alert('Please fill in all required doctor details accurately.');
+        return;
+      }
+      if (ALL_SLOTS.indexOf(endTime) < ALL_SLOTS.indexOf(startTime)) {
+        alert('Clinic End Time must be after the Start Time.');
+        return;
+      }
+
+      try {
+        await updateDoc(doc(db, 'users', docId), {
+          name, phone, specialization, experience, clinicName,
+          clinicAddress, mapLink, photoUrl, regNumber, fee,
+          followupDays, startTime, endTime, offDays, holidays
+        });
+        document.getElementById('adminDoctorEditBox').classList.add('hidden');
+        alert('Doctor profile updated successfully!');
+        loadAdminData();
+      } catch (e) {
+        alert('Error: ' + e.message);
+      }
+    };
+
     window.loadAdminData = async function() {
       const dBox = document.getElementById('adminDoctorsList');
       const dSel = document.getElementById('adminDocSelect');
@@ -913,7 +1048,7 @@
       dSnap.forEach(d => {
         const i = d.data();
         const ok = i.approved === true;
-        dBox.innerHTML += `<div class="card">${renderDoctorCardHeader(i)}<div class="btn-row"><button class="${ok ? 'btn-warning' : 'btn-success'}" onclick="toggleApprove('${d.id}',${ok})">${ok ? 'Unapprove' : 'Approve'}</button><button class="btn-danger" onclick="delDoc('${d.id}','${i.name}')">Delete</button></div></div>`;
+        dBox.innerHTML += `<div class="card">${renderDoctorCardHeader(i)}<div class="btn-row"><button class="${ok ? 'btn-warning' : 'btn-success'}" onclick="toggleApprove('${d.id}',${ok})">${ok ? 'Unapprove' : 'Approve'}</button><button class="btn-edit" style="margin-top:0;" onclick="openAdminDoctorEdit('${d.id}')">Edit</button><button class="btn-danger" onclick="delDoc('${d.id}','${i.name}')">Delete</button></div></div>`;
         dSel.innerHTML += `<option value="${d.id}">${i.name} (${i.clinicName})</option>`;
       });
       if (!dSnap.empty) renderAdminSlotGrid();
