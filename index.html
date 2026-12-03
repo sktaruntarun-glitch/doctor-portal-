@@ -64,20 +64,20 @@
         <button id="tabRegister" class="tab-btn active" onclick="switchMode('register')">Register</button>
         <button id="tabLogin" class="tab-btn" onclick="switchMode('login')">Login</button>
       </div>
-           <div id="roleDiv">
+               <div id="roleDiv">
         <label>Account Type:</label>
         <select id="roleSelect" onchange="toggleRoleFields()">
-          <option value="patient">Patient (Sirf Mobile No. se)</option>
-          <option value="doctor" selected>Doctor / Admin</option>
+          <option value="patient">Patient (Mobile Number Only)</option>
+          <option value="doctor" selected>Doctor</option>
         </select>
       </div>
       <div id="namePhoneDiv">
-        <input type="text" id="fullName" placeholder="Poora Naam" />
+        <input type="text" id="fullName" placeholder="Full Name" />
         <input type="tel" id="phone" placeholder="WhatsApp Mobile No. (10 digits)" maxlength="10" />
       </div>
       <div id="emailPassDiv">
         <input type="email" id="email" placeholder="Email Address" />
-        <input type="password" id="password" placeholder="Password (6+ digits)" />
+        <input type="password" id="password" placeholder="Password (6+ characters)" />
         <div id="forgotWrap" class="hidden" style="text-align:right; margin:-4px 0 10px;">
           <a href="javascript:void(0)" onclick="forgotPassword()" style="font-size:12px; color:#1d63dc; font-weight:600; text-decoration:none;">Forgot Password?</a>
         </div>
@@ -85,14 +85,14 @@
       <div id="doctorFields">
         <input type="text" id="specialization" placeholder="Degree / Specialization" />
         <input type="text" id="experience" placeholder="Experience - e.g. 10 Years (Optional)" />
-        <input type="text" id="clinicName" placeholder="Clinic ka Naam" />
+        <input type="text" id="clinicName" placeholder="Clinic Name" />
         <input type="text" id="clinicAddress" placeholder="Clinic Address (Area / City)" />
         <input type="url" id="mapLink" placeholder="Google Maps Link (Optional)" />
         <input type="url" id="photoUrl" placeholder="Photo URL - imgbb link (Optional)" />
         <input type="text" id="regNumber" placeholder="Registration No." />
-        <input type="number" id="fee" placeholder="Fee (₹)" />
+        <input type="number" id="fee" placeholder="Consultation Fee (₹)" />
       </div>
-      <button id="submitBtn" class="btn-primary" onclick="handleAuth()">Register Karein</button>
+      <button id="submitBtn" class="btn-primary" onclick="handleAuth()">Register</button>
       <div id="messageBox" class="error-msg"></div>
     </div>
 
