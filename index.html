@@ -743,15 +743,41 @@
 
           <div id="grid_${info.id}" class="slot-grid"></div>
           <button class="btn-primary" onclick="openPayBox('${info.id}')">Proceed to Pay Booking Fee (₹${BOOKING_FEE})</button>
-          <div id="payBox_${info.id}" class="hidden" style="margin-top:10px; padding:12px; background:#eff6ff; border:1.5px solid #93c5fd; border-radius:10px; text-align:center;">
-            <div style="font-weight:700; color:#1e3a8a; font-size:14px;">Online Booking Fee: ₹${BOOKING_FEE}</div>
-            <div style="font-size:11px; color:#475569; margin:3px 0 8px;">Doctor Fee is payable at the clinic (₹0 for valid Follow-up)</div>
-            <img src="${qrImg}" alt="UPI QR" style="width:140px; height:140px; border-radius:8px; border:1px solid #cbd5e1; background:#fff; padding:4px;" />
-            <div style="font-size:12px; font-weight:600; margin-top:6px;">UPI ID: ${ADMIN_UPI_ID}</div>
-            <a href="${upiLink}" class="btn-wa" style="margin:6px 0; background:#1d63dc;">Pay ₹${BOOKING_FEE} via UPI App</a>
-            <input type="text" id="utr_${info.id}" placeholder="12-Digit UPI Transaction ID / UTR No." maxlength="20" style="margin-top:6px; background:#fff; text-align:center;" />
-            <button class="btn-success" style="width:100%; padding:10px; font-size:14px;" onclick="bookSlot('${info.id}')">Verify & Confirm Appointment</button>
+                   <div id="payBox_${info.id}" class="hidden" style="margin-top:10px; padding:12px; background:#eff6ff; border:1.5px solid #93c5fd; border-radius:10px; text-align:left;">
+            <div style="font-weight:700; color:#1e3a8a; font-size:13px; margin-bottom:6px;">Patient & Health Details (Optional)</div>
+            <input type="text" id="patName_${info.id}" value="${currentUserData.name || ''}" placeholder="Patient Name" style="background:#fff; margin-bottom:6px;" />
+            <div style="display:flex; gap:6px; margin-bottom:6px;">
+              <input type="number" id="patAge_${info.id}" placeholder="Age (Yrs)" min="0" max="120" style="background:#fff; margin:0; flex:1;" />
+              <select id="patGender_${info.id}" style="background:#fff; margin:0; flex:1;">
+                <option value="">Gender (Optional)</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+              <input type="number" id="patWeight_${info.id}" placeholder="Weight (kg)" min="1" max="300" style="background:#fff; margin:0; flex:1;" />
+            </div>
+            <div style="font-size:11px; font-weight:600; color:#334155; margin-bottom:4px;">Existing Conditions (Optional):</div>
+            <div id="patCondWrap_${info.id}" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px; font-size:12px; color:#1e293b;">
+              <label style="display:inline-flex; align-items:center; gap:3px; font-weight:500;"><input type="checkbox" value="BP" style="width:auto; margin:0;"> BP</label>
+              <label style="display:inline-flex; align-items:center; gap:3px; font-weight:500;"><input type="checkbox" value="Sugar" style="width:auto; margin:0;"> Sugar</label>
+              <label style="display:inline-flex; align-items:center; gap:3px; font-weight:500;"><input type="checkbox" value="Thyroid" style="width:auto; margin:0;"> Thyroid</label>
+              <label style="display:inline-flex; align-items:center; gap:3px; font-weight:500;"><input type="checkbox" value="Heart" style="width:auto; margin:0;"> Heart</label>
+              <label style="display:inline-flex; align-items:center; gap:3px; font-weight:500;"><input type="checkbox" value="Asthma" style="width:auto; margin:0;"> Asthma</label>
+            </div>
+            <input type="text" id="patOtherCond_${info.id}" placeholder="Other Medical Condition (Optional)" style="background:#fff; margin-bottom:6px;" />
+            <input type="text" id="patSymptoms_${info.id}" placeholder="Symptoms / Problem - e.g. Fever, Cough (Optional)" style="background:#fff; margin-bottom:10px;" />
+
+            <div style="text-align:center; border-top:1px dashed #93c5fd; padding-top:8px;">
+              <div style="font-weight:700; color:#1e3a8a; font-size:14px;">Online Booking Fee: ₹${BOOKING_FEE}</div>
+              <div style="font-size:11px; color:#475569; margin:3px 0 8px;">Doctor Fee is payable at the clinic (₹0 for valid Follow-up)</div>
+              <img src="${qrImg}" alt="UPI QR" style="width:140px; height:140px; border-radius:8px; border:1px solid #cbd5e1; background:#fff; padding:4px;" />
+              <div style="font-size:12px; font-weight:600; margin-top:6px;">UPI ID: ${ADMIN_UPI_ID}</div>
+              <a href="${upiLink}" class="btn-wa" style="margin:6px 0; background:#1d63dc;">Pay ₹${BOOKING_FEE} via UPI App</a>
+              <input type="text" id="utr_${info.id}" placeholder="12-Digit UPI Transaction ID / UTR No." maxlength="20" style="margin-top:6px; background:#fff; text-align:center;" />
+              <button class="btn-success" style="width:100%; padding:10px; font-size:14px;" onclick="bookSlot('${info.id}')">Verify & Confirm Appointment</button>
+            </div>
           </div>`;
+
         box.appendChild(div);
         loadPatSlots(info.id);
       });
@@ -857,6 +883,16 @@
         ? `₹0 (Free Follow-up - Valid within ${validityDays} days of visit on ${followRes.lastDate})`
         : `₹${applicableDocFee} (To be paid at Clinic)`;
 
+            const patNameInput = (document.getElementById(`patName_${docId}`)?.value || '').trim() || currentUserData.name;
+      const patAge = (document.getElementById(`patAge_${docId}`)?.value || '').trim();
+      const patGender = (document.getElementById(`patGender_${docId}`)?.value || '').trim();
+      const patWeight = (document.getElementById(`patWeight_${docId}`)?.value || '').trim();
+      const patOtherCond = (document.getElementById(`patOtherCond_${docId}`)?.value || '').trim();
+      const patSymptoms = (document.getElementById(`patSymptoms_${docId}`)?.value || '').trim();
+      const condList = [];
+      document.querySelectorAll(`#patCondWrap_${docId} input[type="checkbox"]:checked`).forEach(cb => condList.push(cb.value));
+      if (patOtherCond) condList.push(patOtherCond);
+
       const docRef = await addDoc(collection(db, 'appointments'), {
         doctorId: docId,
         doctorName: docInfo.name,
@@ -868,13 +904,17 @@
         bookingFee: BOOKING_FEE,
         utrNumber: utr,
         patientId: currentUserData.uid,
-        patientName: currentUserData.name,
+        patientName: patNameInput,
         patientPhone: currentUserData.phone || '',
+        patientAge: patAge,
+        patientGender: patGender,
+        patientWeight: patWeight,
+        medicalConditions: condList.join(', '),
+        symptoms: patSymptoms,
         date,
         timeSlot,
         status: 'Pending Verification'
       });
-
       const token = docRef.id.slice(-5).toUpperCase();
       const banner = document.getElementById('bookingWaAlert');
       banner.classList.remove('hidden');
@@ -942,12 +982,26 @@
         list.sort((a, b) => getSlotTimestamp(a.date, a.timeSlot).localeCompare(getSlotTimestamp(b.date, b.timeSlot)));
 
         box.innerHTML = list.length === 0 ? `<p>${filterDate ? 'No appointments found for ' + filterDate + '.' : 'No appointments found.'}</p>` : '';
-        list.forEach(bk => {
+                list.forEach(bk => {
           const token = bk.id.slice(-5).toUpperCase();
           const feeDisplay = bk.followupNote ? bk.followupNote : `₹${bk.fee || 0}`;
+          const vitals = [
+            bk.patientAge ? `Age: ${bk.patientAge}y` : '',
+            bk.patientGender || '',
+            bk.patientWeight ? `Wt: ${bk.patientWeight}kg` : ''
+          ].filter(Boolean).join(' • ');
+          const healthHtml = (vitals || bk.medicalConditions || bk.symptoms)
+            ? `<div style="margin:5px 0; padding:6px 8px; background:#f8fafc; border-left:3px solid #1d63dc; border-radius:4px; font-size:12px; color:#1e293b;">
+                ${vitals ? `<div><strong>Vitals:</strong> ${vitals}</div>` : ''}
+                ${bk.medicalConditions ? `<div><strong>Conditions:</strong> <span style="color:#b91c1c; font-weight:600;">${bk.medicalConditions}</span></div>` : ''}
+                ${bk.symptoms ? `<div><strong>Problem:</strong> ${bk.symptoms}</div>` : ''}
+              </div>`
+            : '';
+
           box.innerHTML += `<div class="card">
             <strong>Patient: ${bk.patientName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
             <p>Date: ${bk.date} ${bk.timeSlot ? '• Time: <b>' + bk.timeSlot + '</b>' : ''}</p>
+            ${healthHtml}
             <p style="font-size:12px; color:#15803d;">Clinic Fee: <b>${feeDisplay}</b></p>
             ${(bk.status !== 'Completed' && bk.status !== 'Cancelled') ? `
             <div class="btn-row">
@@ -959,6 +1013,7 @@
             ` : ''}
           </div>`;
         });
+
       } catch (err) {
         box.innerHTML = `<p style="color:#dc2626;">Error: ${err.message}</p>`;
       }
