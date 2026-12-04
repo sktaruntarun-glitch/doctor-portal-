@@ -199,8 +199,18 @@
 
       <div id="adminDashboard" class="hidden">
         <div id="adminRevenueBox" class="card" style="background:#eff6ff; border-color:#93c5fd;"></div>
-        <h3>Registered Doctors (Approval)</h3>
+                <h3>Registered Doctors (<span id="adminDocCount">0</span>)</h3>
+        <div class="search-bar">
+          <input type="text" id="adminDocSearchInput" placeholder="Search doctor, clinic, city, or phone..." oninput="filterAdminDoctors(true)" />
+          <select id="adminDocStatusFilter" onchange="filterAdminDoctors(true)">
+            <option value="all">All Status</option>
+            <option value="pending">Pending Only</option>
+            <option value="verified">Verified Only</option>
+          </select>
+        </div>
         <div id="adminDoctorsList">Loading...</div>
+        <div id="adminDocPagination" class="btn-row" style="justify-content:space-between; align-items:center; margin-top:8px;"></div>
+
                 <div id="adminDoctorEditBox" class="card hidden" style="background:#f8fafc; border:1.5px solid #93c5fd;">
           <h3>Edit Doctor Profile & Timing (Admin)</h3>
           <input type="hidden" id="admEditDocId" />
@@ -1039,21 +1049,115 @@
       }
     };
 
+        let allAdminDoctorsCache = [];
+    let adminDocPage = 1;
+    const ADMIN_DOCS_PER_PAGE = 10;
+
     window.loadAdminData = async function() {
       const dBox = document.getElementById('adminDoctorsList');
       const dSel = document.getElementById('adminDocSelect');
+      dBox.innerHTML = 'Loading...';
+
       const dSnap = await getDocs(query(collection(db, 'users'), where('role', '==', 'doctor')));
-      dBox.innerHTML = dSnap.empty ? '<p>No doctors registered yet.</p>' : '';
+      allAdminDoctorsCache = [];
       dSel.innerHTML = '';
+
       dSnap.forEach(d => {
-        const i = d.data();
-        const ok = i.approved === true;
-        dBox.innerHTML += `<div class="card">${renderDoctorCardHeader(i)}<div class="btn-row"><button class="${ok ? 'btn-warning' : 'btn-success'}" onclick="toggleApprove('${d.id}',${ok})">${ok ? 'Unapprove' : 'Approve'}</button><button class="btn-edit" style="margin-top:0;" onclick="openAdminDoctorEdit('${d.id}')">Edit</button><button class="btn-danger" onclick="delDoc('${d.id}','${i.name}')">Delete</button></div></div>`;
-        dSel.innerHTML += `<option value="${d.id}">${i.name} (${i.clinicName})</option>`;
+        const info = { id: d.id, ...d.data() };
+        allAdminDoctorsCache.push(info);
       });
-      if (!dSnap.empty) renderAdminSlotGrid();
+
+      // Pending doctors ko sabse upar dikhane ke liye sort
+      allAdminDoctorsCache.sort((a, b) => Number(!!a.approved) - Number(!!b.approved));
+
+      allAdminDoctorsCache.forEach(i => {
+        dSel.innerHTML += `<option value="${i.id}">${i.name} (${i.clinicName || 'Clinic'})</option>`;
+      });
+
+      filterAdminDoctors(true);
+      if (allAdminDoctorsCache.length > 0) renderAdminSlotGrid();
       loadAdminBookings();
     };
+
+    window.filterAdminDoctors = function(resetPage = false) {
+      if (resetPage) adminDocPage = 1;
+      const dBox = document.getElementById('adminDoctorsList');
+      const pagBox = document.getElementById('adminDocPagination');
+      const countEl = document.getElementById('adminDocCount');
+
+      const term = (document.getElementById('adminDocSearchInput')?.value || '').toLowerCase().trim();
+      const statusVal = document.getElementById('adminDocStatusFilter')?.value || 'all';
+
+      const filtered = allAdminDoctorsCache.filter(i => {
+        const isOk = i.approved === true;
+        if (statusVal === 'pending' && isOk) return false;
+        if (statusVal === 'verified' && !isOk) return false;
+        if (!term) return true;
+        return (
+          (i.name || '').toLowerCase().includes(term) ||
+          (i.clinicName || '').toLowerCase().includes(term) ||
+          (i.clinicAddress || '').toLowerCase().includes(term) ||
+          (i.phone || '').toLowerCase().includes(term) ||
+          (i.specialization || '').toLowerCase().includes(term)
+        );
+      });
+
+      if (countEl) countEl.innerText = filtered.length;
+
+      if (filtered.length === 0) {
+        dBox.innerHTML = '<p>No matching doctors found.</p>';
+        if (pagBox) pagBox.innerHTML = '';
+        return;
+      }
+
+      const totalPages = Math.ceil(filtered.length / ADMIN_DOCS_PER_PAGE);
+      if (adminDocPage > totalPages) adminDocPage = totalPages;
+      const startIdx = (adminDocPage - 1) * ADMIN_DOCS_PER_PAGE;
+      const pageItems = filtered.slice(startIdx, startIdx + ADMIN_DOCS_PER_PAGE);
+
+      dBox.innerHTML = '';
+      pageItems.forEach(i => {
+        const ok = i.approved === true;
+        const pic = i.photoUrl || DEFAULT_AVATAR;
+        dBox.innerHTML += `
+          <div class="card" style="padding:10px; margin-bottom:8px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <img src="${pic}" onerror="this.src='${DEFAULT_AVATAR}'" style="width:42px; height:42px; border-radius:50%; object-fit:cover; border:1px solid #cbd5e1;" />
+              <div style="flex:1; min-width:0;">
+                <div style="font-weight:700; font-size:14px; color:#0f294a;">
+                  ${i.name} <span class="badge ${ok ? 'badge-approved' : 'badge-pending'}">${ok ? 'Verified' : 'Pending'}</span>
+                </div>
+                <div style="font-size:12px; color:#475569; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  ${i.specialization || ''} • ${i.clinicName || ''} • Fee: ₹${i.fee || 0}
+                </div>
+                <div style="font-size:11px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  📞 ${i.phone || 'N/A'} • 📍 ${i.clinicAddress || 'No Address'}
+                </div>
+              </div>
+            </div>
+            <div class="btn-row" style="margin-top:8px;">
+              <button class="${ok ? 'btn-warning' : 'btn-success'}" style="padding:6px 10px; font-size:12px;" onclick="toggleApprove('${i.id}',${ok})">${ok ? 'Unapprove' : 'Approve'}</button>
+              <button class="btn-edit" style="margin-top:0; padding:6px 10px; font-size:12px;" onclick="openAdminDoctorEdit('${i.id}')">Edit</button>
+              <button class="btn-danger" style="padding:6px 10px; font-size:12px;" onclick="delDoc('${i.id}','${i.name}')">Delete</button>
+              ${i.mapLink ? `<a class="btn-map" style="margin-top:0; padding:6px 10px; font-size:12px;" target="_blank" href="${i.mapLink}">Map</a>` : ''}
+            </div>
+          </div>`;
+      });
+
+      if (pagBox) {
+        pagBox.innerHTML = totalPages > 1 ? `
+          <button class="btn-primary" style="width:auto; margin:0; padding:7px 12px; font-size:12px;" ${adminDocPage <= 1 ? 'disabled' : ''} onclick="changeAdminDocPage(-1)">← Prev</button>
+          <span style="font-size:12px; font-weight:600; color:#334155;">Page ${adminDocPage} of ${totalPages}</span>
+          <button class="btn-primary" style="width:auto; margin:0; padding:7px 12px; font-size:12px;" ${adminDocPage >= totalPages ? 'disabled' : ''} onclick="changeAdminDocPage(1)">Next →</button>
+        ` : '';
+      }
+    };
+
+    window.changeAdminDocPage = function(delta) {
+      adminDocPage += delta;
+      filterAdminDoctors(false);
+    };
+
 
     (function applyFiveDayLimitToManageDates() {
       const maxD = new Date(Date.now() + 4 * 86400000).toLocaleDateString('en-CA');
