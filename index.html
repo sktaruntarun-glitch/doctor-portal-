@@ -589,6 +589,75 @@
         loadAdminData();
       }
     });
+    window.toggleEditProfile = function() {
+      const box = document.getElementById('doctorEditBox');
+      box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden') && currentUserData) {
+        document.getElementById('editName').value = currentUserData.name || '';
+        document.getElementById('editPhone').value = currentUserData.phone || '';
+        document.getElementById('editSpecialization').value = currentUserData.specialization || '';
+        document.getElementById('editExperience').value = currentUserData.experience || '';
+        document.getElementById('editClinicName').value = currentUserData.clinicName || '';
+        document.getElementById('editAddress').value = currentUserData.clinicAddress || '';
+        document.getElementById('editMapLink').value = currentUserData.mapLink || '';
+        document.getElementById('editPhotoUrl').value = currentUserData.photoUrl || '';
+        document.getElementById('editRegNumber').value = currentUserData.regNumber || '';
+        document.getElementById('editFee').value = currentUserData.fee || '';
+        document.getElementById('editFollowupDays').value = currentUserData.followupDays || 0;
+        document.getElementById('editStartTime').value = currentUserData.startTime || '09:00 AM';
+        document.getElementById('editEndTime').value = currentUserData.endTime || '09:00 PM';
+        document.getElementById('editHolidays').value = currentUserData.holidays || '';
+        const offDays = currentUserData.offDays || [];
+        document.querySelectorAll('#editOffDaysWrap input[type="checkbox"]').forEach(cb => {
+          cb.checked = offDays.includes(cb.value);
+        });
+      }
+    };
+
+    window.updateDoctorProfile = async function() {
+      const name = document.getElementById('editName').value.trim();
+      const phone = document.getElementById('editPhone').value.trim();
+      const specialization = document.getElementById('editSpecialization').value.trim();
+      const experience = document.getElementById('editExperience').value.trim();
+      const clinicName = document.getElementById('editClinicName').value.trim();
+      const clinicAddress = document.getElementById('editAddress').value.trim();
+      const mapLink = document.getElementById('editMapLink').value.trim();
+      const photoUrl = document.getElementById('editPhotoUrl').value.trim();
+      const regNumber = document.getElementById('editRegNumber').value.trim();
+      const fee = document.getElementById('editFee').value.trim();
+      const followupDays = Number(document.getElementById('editFollowupDays').value || 0);
+      const startTime = document.getElementById('editStartTime').value;
+      const endTime = document.getElementById('editEndTime').value;
+      const holidays = document.getElementById('editHolidays').value.trim();
+      const offDays = [];
+      document.querySelectorAll('#editOffDaysWrap input[type="checkbox"]:checked').forEach(cb => offDays.push(cb.value));
+
+      if (!name || phone.length < 10 || !specialization || !clinicName || !clinicAddress || !regNumber || !fee) {
+        alert('Please fill in all required details accurately.');
+        return;
+      }
+      if (ALL_SLOTS.indexOf(endTime) < ALL_SLOTS.indexOf(startTime)) {
+        alert('Clinic End Time must be after the Start Time.');
+        return;
+      }
+
+      try {
+        const updatedObj = {
+          name, phone, specialization, experience, clinicName,
+          clinicAddress, mapLink, photoUrl, regNumber, fee,
+          followupDays, startTime, endTime, offDays, holidays
+        };
+        await updateDoc(doc(db, 'users', currentDoctorId), updatedObj);
+        currentUserData = { ...currentUserData, ...updatedObj };
+        document.getElementById('welcomeName').innerText = name;
+        document.getElementById('doctorProfileCard').innerHTML = renderDoctorCardHeader(currentUserData);
+        renderDoctorSlotGrid();
+        toggleEditProfile();
+        alert('Profile and Clinic Timing updated successfully!');
+      } catch (e) {
+        alert('Error: ' + e.message);
+      }
+    };
 
     window.updateDoctorProfile = async function() {
       const name = document.getElementById('editName').value.trim();
