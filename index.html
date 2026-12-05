@@ -1639,6 +1639,7 @@
       } catch (err) {
         bBox.innerHTML = `<p style="color:#dc2626;">Error: ${err.message}</p>`;
       }
+            await loadAdminRepresentatives();
     };
     window.toggleRepApprove = async function(repId, currSt) {
       await updateDoc(doc(db, 'representatives', repId), { approved: !currSt });
