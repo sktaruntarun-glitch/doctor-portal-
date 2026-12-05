@@ -1036,7 +1036,7 @@
       });
     }
 
-    window.loadDoctorBookings = async function() {
+        window.loadDoctorBookings = async function() {
       const box = document.getElementById('doctorBookings');
       const filterEl = document.getElementById('docBookingFilterDate');
       const filterDate = filterEl ? filterEl.value.trim() : '';
@@ -1044,11 +1044,17 @@
       try {
         const snap = await getDocs(query(collection(db, 'appointments'), where('doctorId', '==', window.currentDoctorId)));
         let list = [];
-        snap.forEach(b => list.push({ id: b.id, ...b.data() }));
+        snap.forEach(b => {
+          const data = b.data();
+          if (data.status !== 'Pending Verification') {
+            list.push({ id: b.id, ...data });
+          }
+        });
         if (filterDate) {
           list = list.filter(bk => (bk.date || '').trim() === filterDate);
         }
         list.sort((a, b) => getSlotTimestamp(a.date, a.timeSlot).localeCompare(getSlotTimestamp(b.date, b.timeSlot)));
+
 
         box.innerHTML = list.length === 0 ? `<p>${filterDate ? 'No appointments found for ' + filterDate + '.' : 'No appointments found.'}</p>` : '';
                 list.forEach(bk => {
