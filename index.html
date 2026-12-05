@@ -90,6 +90,16 @@
         <input type="url" id="mapLink" placeholder="Google Maps Link (Optional)" />
         <input type="url" id="photoUrl" placeholder="Photo URL - imgbb link (Optional)" />
         <input type="text" id="regNumber" placeholder="Registration No." />
+                <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px; margin-bottom:10px; font-size:13px;">
+          <label style="display:flex; align-items:center; gap:6px; margin-bottom:0; cursor:pointer;">
+            <input type="checkbox" id="regSoulOptIn" style="width:auto; margin:0;" onchange="document.getElementById('regSoulLimitWrap').classList.toggle('hidden', !this.checked)" />
+            Enable Representative / Soul Code Program (Optional)
+          </label>
+          <div id="regSoulLimitWrap" class="hidden" style="margin-top:8px;">
+            <input type="number" id="regSoulLimit" placeholder="How many Representatives needed? (e.g. 2)" min="1" max="50" style="margin-bottom:0; background:#fff;" />
+          </div>
+        </div>
+
         <input type="number" id="fee" placeholder="Consultation Fee (₹)" />
       </div>
       <button id="submitBtn" class="btn-primary" onclick="handleAuth()">Register</button>
@@ -174,11 +184,40 @@
           </div>
           <label>Specific Holiday Dates (YYYY-MM-DD, comma separated):</label>
           <input type="text" id="editHolidays" placeholder="e.g. 2026-12-25, 2027-01-01" />
+                    <div style="background:#eff6ff; border:1px solid #93c5fd; border-radius:10px; padding:10px; margin-bottom:10px; font-size:13px;">
+            <label style="display:flex; align-items:center; gap:6px; margin-bottom:0; cursor:pointer; color:#1e3a8a;">
+              <input type="checkbox" id="editSoulOptIn" style="width:auto; margin:0;" onchange="document.getElementById('editSoulLimitWrap').classList.toggle('hidden', !this.checked)" />
+              Request Representative / Soul Code Program (Optional)
+            </label>
+            <div id="editSoulLimitWrap" class="hidden" style="margin-top:8px;">
+              <label style="font-size:12px;">Requested No. of Representatives:</label>
+              <input type="number" id="editSoulLimit" placeholder="e.g. 2" min="1" max="50" style="margin-bottom:0; background:#fff;" />
+            </div>
+          </div>
+
           <div class="btn-row">
             <button class="btn-primary" style="flex:1; margin:0;" onclick="updateDoctorProfile()">Save Changes</button>
             <button class="btn-danger" style="padding:12px;" onclick="toggleEditProfile()">Cancel</button>
           </div>
         </div>
+                <div id="doctorSoulSection" class="card hidden" style="border-color:#93c5fd; background:#f8fafc;">
+          <h3 style="color:#1e3a8a;">My Representatives (Soul Code Network)</h3>
+          <p id="docSoulQuotaInfo" style="font-size:12px; color:#475569; margin-bottom:8px;"></p>
+          <div id="docAddRepForm" style="background:#fff; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
+            <input type="text" id="repName" placeholder="Representative Full Name" />
+            <input type="tel" id="repPhone" placeholder="Representative Mobile (10 digits)" maxlength="10" />
+            <div style="display:flex; gap:6px;">
+              <select id="repCommType" style="flex:1;">
+                <option value="flat">Fixed ₹ per Patient</option>
+                <option value="percent">% of Doctor Fee</option>
+              </select>
+              <input type="number" id="repCommValue" placeholder="Amount (₹) or %" min="1" style="flex:1;" />
+            </div>
+            <button class="btn-primary" style="padding:9px; font-size:13px;" onclick="addDoctorRepresentative()">+ Add Representative (For Admin Approval)</button>
+          </div>
+          <div id="doctorRepsList"></div>
+        </div>
+
         <div class="card">
           <h3>Clinic Time Slot Control (15-Min)</h3>
           <input type="date" id="docManageDate" onchange="renderDoctorSlotGrid()" />
@@ -258,6 +297,26 @@
           </div>
           <label>Specific Holiday Dates (YYYY-MM-DD, comma separated):</label>
           <input type="text" id="admEditHolidays" placeholder="e.g. 2026-12-25, 2027-01-01" />
+                    <div style="background:#fefce8; border:1.5px solid #facc15; border-radius:10px; padding:10px; margin-bottom:10px;">
+            <div style="font-weight:700; font-size:13px; color:#854d0e; margin-bottom:6px;">Soul Code / Representative Control (Admin)</div>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="admSoulApproved" style="width:auto; margin:0;" />
+              Approve Representative / Soul Code Program for this Doctor
+            </label>
+            <label style="font-size:12px; margin-top:6px;">Approved Max Representatives Limit:</label>
+            <input type="number" id="admSoulLimit" placeholder="e.g. 2" min="0" max="100" style="background:#fff;" />
+            <div style="display:flex; gap:8px;">
+              <div style="flex:1;">
+                <label style="font-size:11px;">Admin Cut from Doctor (%):</label>
+                <input type="number" id="admDocCutPct" placeholder="0" min="0" max="100" step="0.5" style="background:#fff; margin-bottom:0;" />
+              </div>
+              <div style="flex:1;">
+                <label style="font-size:11px;">Admin Cut from Rep (%):</label>
+                <input type="number" id="admRepCutPct" placeholder="0" min="0" max="100" step="0.5" style="background:#fff; margin-bottom:0;" />
+              </div>
+            </div>
+          </div>
+
           <div class="btn-row">
             <button class="btn-primary" style="flex:1; margin:0;" onclick="saveAdminDoctorEdit()">Save Changes</button>
             <button class="btn-danger" style="padding:12px;" onclick="document.getElementById('adminDoctorEditBox').classList.add('hidden')">Cancel</button>
@@ -507,13 +566,18 @@
           if (!specialization || !clinicName || !clinicAddress || !regNumber || !fee) {
             return (msg.innerText = 'Please fill in all required Doctor details (including Clinic Address).');
           }
+                    const soulOptIn = document.getElementById('regSoulOptIn')?.checked || false;
+          const soulReqLimit = soulOptIn ? Number(document.getElementById('regSoulLimit')?.value || 1) : 0;
           const userData = {
             name, phone, email, role: 'doctor',
             specialization, experience, clinicName, clinicAddress,
             mapLink, photoUrl, regNumber, fee, followupDays: 15,
             startTime: '9:00 AM', endTime: '8:00 PM', offDays: [], holidays: '',
-            approved: false, unavailableSlots: {}
+            approved: false, unavailableSlots: {},
+            soulOptIn, soulReqLimit, soulApproved: false, soulMaxLimit: 0,
+            adminDocCutPct: 0, adminRepCutPct: 0
           };
+
           const cred = await createUserWithEmailAndPassword(auth, email, password);
           await setDoc(doc(db, 'users', cred.user.uid), userData);
         } else {
@@ -569,10 +633,22 @@
         document.getElementById('editStartTime').value = d.startTime || '9:00 AM';
         document.getElementById('editEndTime').value = d.endTime || '8:00 PM';
         document.getElementById('editHolidays').value = d.holidays || '';
+        document.getElementById('editSoulOptIn').checked = !!d.soulOptIn;
+        document.getElementById('editSoulLimitWrap').classList.toggle('hidden', !d.soulOptIn);
+        document.getElementById('editSoulLimit').value = d.soulReqLimit || '';
+
         const offArr = Array.isArray(d.offDays) ? d.offDays.map(String) : [];
         document.querySelectorAll('#editOffDaysWrap input[type="checkbox"]').forEach(cb => {
           cb.checked = offArr.includes(cb.value);
         });
+
+        const soulSec = document.getElementById('doctorSoulSection');
+        if (d.soulApproved) {
+          soulSec.classList.remove('hidden');
+          loadDoctorRepresentatives();
+        } else {
+          soulSec.classList.add('hidden');
+        }
 
         const dt = document.getElementById('docManageDate');
         if (!dt.value) dt.value = todayStr();
@@ -589,6 +665,7 @@
         loadAdminData();
       }
     });
+
     window.toggleEditProfile = function() {
       const box = document.getElementById('doctorEditBox');
       box.classList.toggle('hidden');
@@ -604,16 +681,18 @@
         document.getElementById('editRegNumber').value = currentUserData.regNumber || '';
         document.getElementById('editFee').value = currentUserData.fee || '';
         document.getElementById('editFollowupDays').value = currentUserData.followupDays || 0;
-        document.getElementById('editStartTime').value = currentUserData.startTime || '09:00 AM';
-        document.getElementById('editEndTime').value = currentUserData.endTime || '09:00 PM';
+        document.getElementById('editStartTime').value = currentUserData.startTime || '9:00 AM';
+        document.getElementById('editEndTime').value = currentUserData.endTime || '8:00 PM';
         document.getElementById('editHolidays').value = currentUserData.holidays || '';
+        document.getElementById('editSoulOptIn').checked = !!currentUserData.soulOptIn;
+        document.getElementById('editSoulLimitWrap').classList.toggle('hidden', !currentUserData.soulOptIn);
+        document.getElementById('editSoulLimit').value = currentUserData.soulReqLimit || '';
         const offDays = currentUserData.offDays || [];
         document.querySelectorAll('#editOffDaysWrap input[type="checkbox"]').forEach(cb => {
           cb.checked = offDays.includes(cb.value);
         });
       }
     };
-
     window.updateDoctorProfile = async function() {
       const name = document.getElementById('editName').value.trim();
       const phone = document.getElementById('editPhone').value.trim();
@@ -629,6 +708,8 @@
       const startTime = document.getElementById('editStartTime').value;
       const endTime = document.getElementById('editEndTime').value;
       const holidays = document.getElementById('editHolidays').value.trim();
+      const soulOptIn = document.getElementById('editSoulOptIn').checked;
+      const soulReqLimit = soulOptIn ? Number(document.getElementById('editSoulLimit').value || 1) : 0;
       const offDays = [];
       document.querySelectorAll('#editOffDaysWrap input[type="checkbox"]:checked').forEach(cb => offDays.push(cb.value));
 
@@ -645,7 +726,8 @@
         const updatedObj = {
           name, phone, specialization, experience, clinicName,
           clinicAddress, mapLink, photoUrl, regNumber, fee,
-          followupDays, startTime, endTime, offDays, holidays
+          followupDays, startTime, endTime, offDays, holidays,
+          soulOptIn, soulReqLimit
         };
         await updateDoc(doc(db, 'users', currentDoctorId), updatedObj);
         currentUserData = { ...currentUserData, ...updatedObj };
@@ -659,49 +741,89 @@
       }
     };
 
-    window.updateDoctorProfile = async function() {
-      const name = document.getElementById('editName').value.trim();
-      const phone = document.getElementById('editPhone').value.trim();
-      const specialization = document.getElementById('editSpecialization').value.trim();
-      const experience = document.getElementById('editExperience').value.trim();
-      const clinicName = document.getElementById('editClinicName').value.trim();
-      const clinicAddress = document.getElementById('editAddress').value.trim();
-      const mapLink = document.getElementById('editMapLink').value.trim();
-      const photoUrl = document.getElementById('editPhotoUrl').value.trim();
-      const regNumber = document.getElementById('editRegNumber').value.trim();
-      const fee = document.getElementById('editFee').value.trim();
-      const followupDays = Number(document.getElementById('editFollowupDays').value || 0);
-      const startTime = document.getElementById('editStartTime').value;
-      const endTime = document.getElementById('editEndTime').value;
-      const holidays = document.getElementById('editHolidays').value.trim();
-      const offDays = [];
-      document.querySelectorAll('#editOffDaysWrap input[type="checkbox"]:checked').forEach(cb => offDays.push(cb.value));
+    // === SOUL CODE (REPRESENTATIVE) MANAGEMENT ===
+    function generateUniqueSoulCode(repName) {
+      const prefix = (repName || 'MC').replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 3).padEnd(3, 'X');
+      const randNum = Math.floor(1000 + Math.random() * 9000);
+      return `${prefix}-${randNum}`;
+    }
 
-      if (!name || phone.length < 10 || !specialization || !clinicName || !clinicAddress || !regNumber || !fee) {
-        alert('Please fill in all required details accurately.');
-        return;
+    window.addDoctorRepresentative = async function() {
+      const maxLimit = Number(currentUserData?.soulMaxLimit || 0);
+      if (!currentUserData?.soulApproved || maxLimit <= 0) {
+        return alert('Soul Code Program is not approved by Admin yet.');
       }
-      if (ALL_SLOTS.indexOf(endTime) < ALL_SLOTS.indexOf(startTime)) {
-        alert('Clinic End Time must be after the Start Time.');
-        return;
+      const repName = document.getElementById('repName').value.trim();
+      const repPhone = document.getElementById('repPhone').value.replace(/\D/g, '').slice(-10);
+      const commType = document.getElementById('repCommType').value;
+      const commValue = Number(document.getElementById('repCommValue').value || 0);
+
+      if (!repName || repPhone.length !== 10 || commValue <= 0) {
+        return alert('Please enter Representative Name, 10-digit Mobile, and valid Commission.');
       }
 
-      try {
-        const updatedObj = {
-          name, phone, specialization, experience, clinicName,
-          clinicAddress, mapLink, photoUrl, regNumber, fee,
-          followupDays, startTime, endTime, offDays, holidays
-        };
-        await updateDoc(doc(db, 'users', currentDoctorId), updatedObj);
-        currentUserData = { ...currentUserData, ...updatedObj };
-        document.getElementById('welcomeName').innerText = name;
-        document.getElementById('doctorProfileCard').innerHTML = renderDoctorCardHeader(currentUserData);
-        renderDoctorSlotGrid();
-        toggleEditProfile();
-        alert('Profile and Clinic Timing updated successfully!');
-      } catch (e) {
-        alert('Error: ' + e.message);
+      const existingSnap = await getDocs(query(collection(db, 'representatives'), where('doctorId', '==', currentDoctorId)));
+      if (existingSnap.size >= maxLimit) {
+        return alert(`You have reached your Admin-approved limit of ${maxLimit} representatives.`);
       }
+
+      const soulCode = generateUniqueSoulCode(repName);
+      await addDoc(collection(db, 'representatives'), {
+        doctorId: currentDoctorId,
+        doctorName: currentUserData.name,
+        repName,
+        repPhone,
+        commType,
+        commValue,
+        soulCode,
+        approved: false,
+        createdAt: todayStr()
+      });
+
+      document.getElementById('repName').value = '';
+      document.getElementById('repPhone').value = '';
+      document.getElementById('repCommValue').value = '';
+      alert(`Representative added with Soul Code: ${soulCode}. It will become active once Admin approves it.`);
+      loadDoctorRepresentatives();
+    };
+
+    window.loadDoctorRepresentatives = async function() {
+      const listEl = document.getElementById('doctorRepsList');
+      const quotaEl = document.getElementById('docSoulQuotaInfo');
+      if (!listEl) return;
+
+      const snap = await getDocs(query(collection(db, 'representatives'), where('doctorId', '==', currentDoctorId)));
+      const maxLimit = Number(currentUserData?.soulMaxLimit || 0);
+      const docCut = Number(currentUserData?.adminDocCutPct || 0);
+      const repCut = Number(currentUserData?.adminRepCutPct || 0);
+
+      quotaEl.innerHTML = `Approved Limit: <strong>${snap.size} / ${maxLimit}</strong> • Admin Fee Share: <strong>${docCut}%</strong> (Doctor) / <strong>${repCut}%</strong> (Rep)`;
+      document.getElementById('docAddRepForm').classList.toggle('hidden', snap.size >= maxLimit);
+
+      if (snap.empty) {
+        listEl.innerHTML = '<p style="font-size:12px; color:#64748b;">No representatives added yet.</p>';
+        return;
+      }
+      listEl.innerHTML = '';
+      snap.forEach(d => {
+        const r = d.data();
+        const commText = r.commType === 'percent' ? `${r.commValue}% of Fee` : `₹${r.commValue} / patient`;
+        listEl.innerHTML += `<div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:8px; margin-bottom:6px; font-size:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>${r.repName} (${r.repPhone})</strong>
+            <span class="badge ${r.approved ? 'badge-approved' : 'badge-pending'}">${r.approved ? 'Active' : 'Pending Admin'}</span>
+          </div>
+          <div style="margin-top:4px; color:#1e3a8a;">Soul Code: <strong style="font-size:13px; background:#eff6ff; padding:2px 6px; border-radius:4px;">${r.soulCode}</strong> • Commission: <b>${commText}</b></div>
+          <button class="btn-danger" style="padding:4px 8px; font-size:11px; margin-top:6px;" onclick="deleteRepresentative('${d.id}','doctor')">Remove</button>
+        </div>`;
+      });
+    };
+
+    window.deleteRepresentative = async function(repId, viewRole) {
+      if (!confirm('Remove this representative?')) return;
+      await deleteDoc(doc(db, 'representatives', repId));
+      if (viewRole === 'doctor') loadDoctorRepresentatives();
+      else loadAdminData();
     };
 
     async function buildSlotControlGrid(docId, dateStr, gridElId, refreshFn) {
@@ -815,6 +937,8 @@
                    <div id="payBox_${info.id}" class="hidden" style="margin-top:10px; padding:12px; background:#eff6ff; border:1.5px solid #93c5fd; border-radius:10px; text-align:left;">
             <div style="font-weight:700; color:#1e3a8a; font-size:13px; margin-bottom:6px;">Patient & Health Details (Optional)</div>
             <input type="text" id="patName_${info.id}" value="${currentUserData.name || ''}" placeholder="Patient Name" style="background:#fff; margin-bottom:6px;" />
+                        <input type="text" id="patSoulCode_${info.id}" placeholder="Soul Code (Optional)" style="background:#fff; margin-bottom:6px; text-transform:uppercase;" />
+
             <div style="display:flex; gap:6px; margin-bottom:6px;">
               <input type="number" id="patAge_${info.id}" placeholder="Age (Yrs)" min="0" max="120" style="background:#fff; margin:0; flex:1;" />
               <select id="patGender_${info.id}" style="background:#fff; margin:0; flex:1;">
@@ -961,6 +1085,52 @@
       const condList = [];
       document.querySelectorAll(`#patCondWrap_${docId} input[type="checkbox"]:checked`).forEach(cb => condList.push(cb.value));
       if (patOtherCond) condList.push(patOtherCond);
+      // Check Soul Code (Optional)
+      const enteredSoulCode = (document.getElementById(`patSoulCode_${docId}`)?.value || '').trim().toUpperCase();
+      let soulData = {
+        soulCode: '',
+        repId: '',
+        repName: '',
+        repPhone: '',
+        repGrossComm: 0,
+        adminFromDoc: 0,
+        adminFromRep: 0,
+        repNetPayable: 0
+      };
+
+      if (enteredSoulCode && docInfo.soulApproved) {
+        const repSnap = await getDocs(query(
+          collection(db, 'representatives'),
+          where('doctorId', '==', docId),
+          where('soulCode', '==', enteredSoulCode),
+          where('approved', '==', true)
+        ));
+        if (!repSnap.empty) {
+          const rDoc = repSnap.docs[0];
+          const rInfo = rDoc.data();
+          const grossComm = applicableDocFee <= 0 ? 0 : (
+            rInfo.commType === 'percent'
+              ? Math.round((applicableDocFee * Number(rInfo.commValue || 0)) / 100)
+              : Number(rInfo.commValue || 0)
+          );
+          const docCutPct = Number(docInfo.adminDocCutPct || 0);
+          const repCutPct = Number(docInfo.adminRepCutPct || 0);
+          const adminFromDoc = Math.round((grossComm * docCutPct) / 100);
+          const adminFromRep = Math.round((grossComm * repCutPct) / 100);
+          const repNetPayable = Math.max(0, grossComm - adminFromRep);
+
+          soulData = {
+            soulCode: enteredSoulCode,
+            repId: rDoc.id,
+            repName: rInfo.repName || '',
+            repPhone: rInfo.repPhone || '',
+            repGrossComm: grossComm,
+            adminFromDoc,
+            adminFromRep,
+            repNetPayable
+          };
+        }
+      }
 
       const docRef = await addDoc(collection(db, 'appointments'), {
         doctorId: docId,
@@ -982,7 +1152,7 @@
         symptoms: patSymptoms,
         date,
         timeSlot,
-        status: 'Pending Verification'
+        status: 'Pending Verification',...soulData
       });
       const token = docRef.id.slice(-5).toUpperCase();
       const banner = document.getElementById('bookingWaAlert');
@@ -1078,6 +1248,8 @@
             <p>Date: ${bk.date} ${bk.timeSlot ? '• Time: <b>' + bk.timeSlot + '</b>' : ''}</p>
             ${healthHtml}
             <p style="font-size:12px; color:#15803d;">Clinic Fee: <b>${feeDisplay}</b></p>
+                        ${bk.soulCode ? `<p style="font-size:11px; color:#1e3a8a; background:#eff6ff; padding:4px 7px; border-radius:5px; margin-top:4px;">Soul Code: <b>${bk.soulCode}</b> (${bk.repName}) • Rep Comm: <b>₹${bk.repGrossComm || 0}</b> • Admin Share (Doc): <b>₹${bk.adminFromDoc || 0}</b></p>` : ''}
+
             ${(bk.status !== 'Completed' && bk.status !== 'Cancelled') ? `
             <div class="btn-row">
               <button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','doctor')">Complete</button>
@@ -1126,6 +1298,10 @@
       document.getElementById('admEditStartTime').value = d.startTime || '9:00 AM';
       document.getElementById('admEditEndTime').value = d.endTime || '8:00 PM';
       document.getElementById('admEditHolidays').value = d.holidays || '';
+      document.getElementById('admSoulApproved').checked = !!d.soulApproved;
+      document.getElementById('admSoulLimit').value = d.soulMaxLimit || d.soulReqLimit || 0;
+      document.getElementById('admDocCutPct').value = d.adminDocCutPct ?? 0;
+      document.getElementById('admRepCutPct').value = d.adminRepCutPct ?? 0;
 
       const offArr = Array.isArray(d.offDays) ? d.offDays.map(String) : [];
       document.querySelectorAll('#admEditOffDaysWrap input[type="checkbox"]').forEach(cb => {
@@ -1169,7 +1345,12 @@
         await updateDoc(doc(db, 'users', docId), {
           name, phone, specialization, experience, clinicName,
           clinicAddress, mapLink, photoUrl, regNumber, fee,
-          followupDays, startTime, endTime, offDays, holidays
+            followupDays, startTime, endTime, offDays, holidays,
+          soulApproved: document.getElementById('admSoulApproved').checked,
+          soulMaxLimit: Number(document.getElementById('admSoulLimit').value || 0),
+          adminDocCutPct: Number(document.getElementById('admDocCutPct').value || 0),
+          adminRepCutPct: Number(document.getElementById('admRepCutPct').value || 0)
+
         });
         document.getElementById('adminDoctorEditBox').classList.add('hidden');
         alert('Doctor profile updated successfully!');
@@ -1263,6 +1444,8 @@
                 <div style="font-size:11px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   📞 ${i.phone || 'N/A'} • 📍 ${i.clinicAddress || 'No Address'}
                 </div>
+                                ${(i.soulOptIn || i.soulApproved) ? `<div style="font-size:11px; color:#854d0e; font-weight:600; margin-top:2px;">Soul Program: ${i.soulApproved ? `Approved (Max ${i.soulMaxLimit || 0} | Doc ${i.adminDocCutPct || 0}% / Rep ${i.adminRepCutPct || 0}%)` : `Requested (${i.soulReqLimit || 1} Reps) - Click Edit to Approve`}</div>` : ''}
+
               </div>
             </div>
             <div class="btn-row" style="margin-top:8px;">
@@ -1402,6 +1585,10 @@
           if (item.status === 'Booked' || item.status === 'Completed') {
             totalVerifiedCount++;
             totalEarnings += Number(item.bookingFee || 0);
+                        if (item.status === 'Completed' && item.soulCode) {
+              totalEarnings += Number(item.adminFromDoc || 0) + Number(item.adminFromRep || 0);
+            }
+
           } else if (item.status === 'Pending Verification') {
             pendingVerifyCount++;
           }
@@ -1431,6 +1618,8 @@
             <strong>${bk.patientName}</strong> → ${bk.doctorName} ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
             <p>Date: ${bk.date} ${bk.timeSlot ? '(' + bk.timeSlot + ')' : ''}</p>
             <p style="font-size:12px; color:#0f294a;">Booking Fee: <b>₹${bk.bookingFee || 0}</b> ${bk.utrNumber ? '(UTR: <b>' + bk.utrNumber + '</b>)' : ''} • Clinic Fee: <b>${feeDisplay}</b></p>
+                       ${bk.soulCode ? `<p style="font-size:11px; color:#854d0e; background:#fefce8; padding:4px 7px; border-radius:5px; margin-top:4px;">Soul Code: <b>${bk.soulCode}</b> (${bk.repName}) • Rep Net: <b>₹${bk.repNetPayable || 0}</b> • Admin Cut: <b>₹${(bk.adminFromDoc || 0) + (bk.adminFromRep || 0)}</b> (Doc ₹${bk.adminFromDoc || 0} + Rep ₹${bk.adminFromRep || 0})</p>` : ''}
+ 
             <div class="btn-row">
               ${verifyBtn}
               ${(bk.status !== 'Completed' && bk.status !== 'Cancelled') ? `
@@ -1440,6 +1629,7 @@
               ` : ''}
               <a class="btn-wa" target="_blank" href="${makeWaLink(bk.patientPhone, patMsg)}">WA Patient</a>
               <a class="btn-wa" style="background:#0d9488;" target="_blank" href="${makeWaLink(dPhone, docMsg)}">WA Doctor</a>
+            ${bk.repPhone ? `<a class="btn-wa" style="background:#7c3aed;" target="_blank" href="${makeWaLink(bk.repPhone, `Hello ${bk.repName}, Patient ${bk.patientName} booked with ${bk.doctorName} on ${bk.date} using Soul Code ${bk.soulCode}. Status: ${bk.status}. Your Net Commission (on completion): ₹${bk.repNetPayable || 0}`)}">WA Rep</a>` : ''}
             </div>
             ${(bk.status !== 'Completed' && bk.status !== 'Cancelled') ? `
             <div id="resBox_admin_${bk.id}" class="hidden" style="margin-top:8px; padding:10px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px;"></div>
@@ -1449,6 +1639,40 @@
       } catch (err) {
         bBox.innerHTML = `<p style="color:#dc2626;">Error: ${err.message}</p>`;
       }
+    };
+    window.toggleRepApprove = async function(repId, currSt) {
+      await updateDoc(doc(db, 'representatives', repId), { approved: !currSt });
+      loadAdminData();
+    };
+        window.loadAdminRepresentatives = async function() {
+      let repBox = document.getElementById('adminRepsContainer');
+      if (!repBox) {
+        const admDash = document.getElementById('adminDashboard');
+        repBox = document.createElement('div');
+        repBox.id = 'adminRepsContainer';
+        repBox.className = 'card';
+        repBox.style.marginTop = '12px';
+        admDash.insertBefore(repBox, document.getElementById('adminDoctorEditBox'));
+      }
+      const snap = await getDocs(collection(db, 'representatives'));
+      if (snap.empty) {
+        repBox.innerHTML = '<h3>Representatives (Soul Codes)</h3><p style="font-size:12px; color:#64748b;">No representatives registered yet.</p>';
+        return;
+      }
+      let html = '<h3>Representatives (Soul Codes)</h3>';
+      snap.forEach(d => {
+        const r = d.data();
+        const commText = r.commType === 'percent' ? `${r.commValue}%` : `₹${r.commValue}`;
+        html += `<div style="border-bottom:1px solid #e2e8f0; padding:7px 0; font-size:12px;">
+          <strong>${r.repName}</strong> (${r.repPhone}) • Dr. ${r.doctorName} <span class="badge ${r.approved ? 'badge-approved' : 'badge-pending'}">${r.approved ? 'Active' : 'Pending'}</span>
+          <div>Soul Code: <b>${r.soulCode}</b> • Agreed Comm: <b>${commText}</b></div>
+          <div class="btn-row" style="margin-top:5px;">
+            <button class="${r.approved ? 'btn-warning' : 'btn-success'}" style="padding:5px 9px; font-size:11px;" onclick="toggleRepApprove('${d.id}',${!!r.approved})">${r.approved ? 'Deactivate' : 'Approve Soul Code'}</button>
+            <button class="btn-danger" style="padding:5px 9px; font-size:11px;" onclick="deleteRepresentative('${d.id}','admin')">Delete</button>
+          </div>
+        </div>`;
+      });
+      repBox.innerHTML = html;
     };
 
     window.logoutUser = async () => { await signOut(auth); location.reload(); };
