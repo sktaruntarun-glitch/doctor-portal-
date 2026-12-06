@@ -213,6 +213,7 @@
               </select>
               <input type="number" id="repCommValue" placeholder="Amount (₹) or %" min="1" style="flex:1;" />
             </div>
+            <input type="text" id="repUpiId" placeholder="Representative UPI ID (Optional, e.g. name@okicici)" style="margin-bottom:8px;" />
             <button class="btn-primary" style="padding:9px; font-size:13px;" onclick="addDoctorRepresentative()">+ Add Representative (For Admin Approval)</button>
           </div>
           <div id="doctorRepsList"></div>
@@ -307,11 +308,11 @@
             <input type="number" id="admSoulLimit" placeholder="e.g. 2" min="0" max="100" style="background:#fff;" />
             <div style="display:flex; gap:8px;">
               <div style="flex:1;">
-                <label style="font-size:11px;">Admin Cut from Doctor (%):</label>
+                <label style="font-size:11px;">Platform Service Fee from Doctor (%):</label>
                 <input type="number" id="admDocCutPct" placeholder="0" min="0" max="100" step="0.5" style="background:#fff; margin-bottom:0;" />
               </div>
               <div style="flex:1;">
-                <label style="font-size:11px;">Admin Cut from Rep (%):</label>
+                <label style="font-size:11px;">Platform Service Fee from Rep (%):</label>
                 <input type="number" id="admRepCutPct" placeholder="0" min="0" max="100" step="0.5" style="background:#fff; margin-bottom:0;" />
               </div>
             </div>
@@ -775,6 +776,7 @@
         repPhone,
         commType,
         commValue,
+        repUpiId: document.getElementById('repUpiId')?.value.trim() || '',
         soulCode,
         approved: false,
         createdAt: todayStr()
@@ -783,11 +785,12 @@
       document.getElementById('repName').value = '';
       document.getElementById('repPhone').value = '';
       document.getElementById('repCommValue').value = '';
+      if(document.getElementById('repUpiId')) document.getElementById('repUpiId').value = '';
       alert(`Representative added with Soul Code: ${soulCode}. It will become active once Admin approves it.`);
       loadDoctorRepresentatives();
     };
 
-    window.loadDoctorRepresentatives = async function() {
+        window.loadDoctorRepresentatives = async function() {
       const listEl = document.getElementById('doctorRepsList');
       const quotaEl = document.getElementById('docSoulQuotaInfo');
       if (!listEl) return;
@@ -797,28 +800,98 @@
       const docCut = Number(currentUserData?.adminDocCutPct || 0);
       const repCut = Number(currentUserData?.adminRepCutPct || 0);
 
-      quotaEl.innerHTML = `Approved Limit: <strong>${snap.size} / ${maxLimit}</strong> • Admin Fee Share: <strong>${docCut}%</strong> (Doctor) / <strong>${repCut}%</strong> (Rep)`;
+      // Completed bookings fetch karke unpaid commission & platform service fee calculate karein
+      const bSnap = await getDocs(query(collection(db, 'bookings'), where('doctorId', '==', currentDoctorId)));
+      const allCompleted = [];
+      let totalPendingPlatformFee = 0;
+      let totalPendingRepComm = 0;
+      let hasPendingApproval = false;
+
+      bSnap.forEach(bd => {
+        const b = bd.data();
+        if (b.status === 'Completed' && b.soulCode) {
+          allCompleted.push({ id: bd.id, ...b });
+          const pFee = Number(b.adminTotalCut || 0);
+          const rNet = Number(b.repNetPayable || 0);
+          if (b.settlementStatus === 'PendingAdmin') {
+            hasPendingApproval = true;
+          } else if (b.settlementStatus !== 'Settled') {
+            totalPendingPlatformFee += pFee;
+            totalPendingRepComm += rNet;
+          }
+        }
+      });
+
+      quotaEl.innerHTML = `Approved Limit: <strong>${snap.size} / ${maxLimit}</strong> • Platform Service Fee: <strong>${docCut}%</strong> (Doctor) / <strong>${repCut}%</strong> (Rep)`;
       document.getElementById('docAddRepForm').classList.toggle('hidden', snap.size >= maxLimit);
 
+      let summaryHtml = `<div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:10px; margin-bottom:10px; font-size:12px;">
+        <div style="font-weight:700; color:#166534; margin-bottom:4px;">Month-End Settlement Summary</div>
+        <div>Pending Platform Service Fee: <strong>₹${totalPendingPlatformFee}</strong></div>
+        <div>Pending Rep Commission Total: <strong>₹${totalPendingRepComm}</strong></div>
+        ${hasPendingApproval ? `<div style="color:#b45309; font-weight:600; margin-top:5px;">⏳ Payment UTR submitted — Waiting for Admin Verification & Approval</div>` : ''}
+        ${(totalPendingPlatformFee > 0 || totalPendingRepComm > 0) ? `
+          <button class="btn-success" style="padding:6px 10px; font-size:12px; margin-top:7px;" onclick="document.getElementById('docSettleForm').classList.toggle('hidden')">Pay & Submit UTR for Admin Approval</button>
+          <div id="docSettleForm" class="hidden" style="margin-top:8px; padding:8px; background:#fff; border:1px solid #cbd5e1; border-radius:6px;">
+            <div style="font-size:11px; color:#475569; margin-bottom:6px;">Pay Platform Fee (<b>₹${totalPendingPlatformFee}</b>) to Admin UPI & Rep Commission (<b>₹${totalPendingRepComm}</b>) to Rep UPI, then enter UTR details below:</div>
+            <input type="text" id="docPlatformUtr" placeholder="Platform Service Fee UTR No. (₹${totalPendingPlatformFee})" style="margin-bottom:6px; font-size:12px;" />
+            <input type="text" id="docRepUtr" placeholder="Rep Commission Payment UTR / Note (₹${totalPendingRepComm})" style="margin-bottom:6px; font-size:12px;" />
+            <button class="btn-primary" style="padding:6px 10px; font-size:12px;" onclick="submitDoctorSettlement()">Submit UTR for Admin Approval</button>
+          </div>
+        ` : `<div style="color:#15803d; font-size:11px; margin-top:4px;">✓ All dues settled (Balance: ₹0)</div>`}
+      </div>`;
+
       if (snap.empty) {
-        listEl.innerHTML = '<p style="font-size:12px; color:#64748b;">No representatives added yet.</p>';
+        listEl.innerHTML = summaryHtml + '<p style="font-size:12px; color:#64748b;">No representatives added yet.</p>';
         return;
       }
-      listEl.innerHTML = '';
+
+      let repsHtml = '';
       snap.forEach(d => {
         const r = d.data();
         const commText = r.commType === 'percent' ? `${r.commValue}% of Fee` : `₹${r.commValue} / patient`;
-        listEl.innerHTML += `<div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:8px; margin-bottom:6px; font-size:12px;">
+        let repUnpaid = 0;
+        let repCompletedCount = 0;
+        allCompleted.forEach(b => {
+          if (b.soulCode === r.soulCode && b.settlementStatus !== 'Settled') {
+            repUnpaid += Number(b.repNetPayable || 0);
+            repCompletedCount++;
+          }
+        });
+        repsHtml += `<div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:8px; margin-bottom:6px; font-size:12px;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <strong>${r.repName} (${r.repPhone})</strong>
             <span class="badge ${r.approved ? 'badge-approved' : 'badge-pending'}">${r.approved ? 'Active' : 'Pending Admin'}</span>
           </div>
           <div style="margin-top:4px; color:#1e3a8a;">Soul Code: <strong style="font-size:13px; background:#eff6ff; padding:2px 6px; border-radius:4px;">${r.soulCode}</strong> • Commission: <b>${commText}</b></div>
+          <div style="margin-top:3px; color:#334155;">UPI ID: <b>${r.repUpiId || 'Not Provided'}</b> • Unpaid Bookings: <b>${repCompletedCount}</b> • Payable: <strong style="color:#b45309;">₹${repUnpaid}</strong></div>
           <button class="btn-danger" style="padding:4px 8px; font-size:11px; margin-top:6px;" onclick="deleteRepresentative('${d.id}','doctor')">Remove</button>
         </div>`;
       });
+      listEl.innerHTML = summaryHtml + repsHtml;
     };
 
+    window.submitDoctorSettlement = async function() {
+      const pUtr = document.getElementById('docPlatformUtr')?.value.trim();
+      const rUtr = document.getElementById('docRepUtr')?.value.trim();
+      if (!pUtr && !rUtr) { alert('Please enter UTR / Transaction reference number.'); return; }
+      const bSnap = await getDocs(query(collection(db, 'bookings'), where('doctorId', '==', currentDoctorId)));
+      let count = 0;
+      for (const bd of bSnap.docs) {
+        const b = bd.data();
+        if (b.status === 'Completed' && b.soulCode && b.settlementStatus !== 'Settled' && b.settlementStatus !== 'PendingAdmin') {
+          await updateDoc(doc(db, 'bookings', bd.id), {
+            settlementStatus: 'PendingAdmin',
+            platformFeeUtr: pUtr || '',
+            repPayoutUtr: rUtr || '',
+            settlementRequestedAt: todayStr()
+          });
+          count++;
+        }
+      }
+      alert(`UTR submitted for ${count} completed booking(s). Once Admin verifies & approves, balance will reset to ₹0.`);
+      loadDoctorRepresentatives();
+    };
     window.deleteRepresentative = async function(repId, viewRole) {
       if (!confirm('Remove this representative?')) return;
       await deleteDoc(doc(db, 'representatives', repId));
@@ -1453,10 +1526,11 @@
               <button class="btn-edit" style="margin-top:0; padding:6px 10px; font-size:12px;" onclick="openAdminDoctorEdit('${i.id}')">Edit</button>
               <button class="btn-danger" style="padding:6px 10px; font-size:12px;" onclick="delDoc('${i.id}','${i.name}')">Delete</button>
               ${i.mapLink ? `<a class="btn-map" style="margin-top:0; padding:6px 10px; font-size:12px;" target="_blank" href="${i.mapLink}">Map</a>` : ''}
+                          <button class="btn-primary" style="margin-top:0; padding:6px 10px; font-size:12px; background:#7c3aed;" onclick="toggleDocRepsPanel('${i.id}','${i.name.replace(/'/g, "\\'")}')">Reps</button>
             </div>
+            <div id="docRepsPanel_${i.id}" class="hidden" style="margin-top:10px; padding:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px;"></div>
           </div>`;
       });
-
       if (pagBox) {
         pagBox.innerHTML = totalPages > 1 ? `
           <button class="btn-primary" style="width:auto; margin:0; padding:7px 12px; font-size:12px;" ${adminDocPage <= 1 ? 'disabled' : ''} onclick="changeAdminDocPage(-1)">← Prev</button>
@@ -1618,7 +1692,7 @@
             <strong>${bk.patientName}</strong> → ${bk.doctorName} ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
             <p>Date: ${bk.date} ${bk.timeSlot ? '(' + bk.timeSlot + ')' : ''}</p>
             <p style="font-size:12px; color:#0f294a;">Booking Fee: <b>₹${bk.bookingFee || 0}</b> ${bk.utrNumber ? '(UTR: <b>' + bk.utrNumber + '</b>)' : ''} • Clinic Fee: <b>${feeDisplay}</b></p>
-                       ${bk.soulCode ? `<p style="font-size:11px; color:#854d0e; background:#fefce8; padding:4px 7px; border-radius:5px; margin-top:4px;">Soul Code: <b>${bk.soulCode}</b> (${bk.repName}) • Rep Net: <b>₹${bk.repNetPayable || 0}</b> • Admin Cut: <b>₹${(bk.adminFromDoc || 0) + (bk.adminFromRep || 0)}</b> (Doc ₹${bk.adminFromDoc || 0} + Rep ₹${bk.adminFromRep || 0})</p>` : ''}
+                       ${bk.soulCode ? `<p style="font-size:11px; color:#854d0e; background:#fefce8; padding:4px 7px; border-radius:5px; margin-top:4px;">Soul Code: <b>${bk.soulCode}</b> (${bk.repName}) • Rep Net: <b>₹${bk.repNetPayable || 0}</b> • Platform Service Fee: <b>₹${(bk.adminFromDoc || 0) + (bk.adminFromRep || 0)}</b> (Doc ₹${bk.adminFromDoc || 0} + Rep ₹${bk.adminFromRep || 0})</p>` : ''}
  
             <div class="btn-row">
               ${verifyBtn}
@@ -1639,43 +1713,125 @@
       } catch (err) {
         bBox.innerHTML = `<p style="color:#dc2626;">Error: ${err.message}</p>`;
       }
-            await loadAdminRepresentatives();
     };
-    window.toggleRepApprove = async function(repId, currSt) {
+        window.toggleRepApprove = async function(repId, currSt, docId, docName) {
       await updateDoc(doc(db, 'representatives', repId), { approved: !currSt });
-      loadAdminData();
-    };
-        window.loadAdminRepresentatives = async function() {
-      let repBox = document.getElementById('adminRepsContainer');
-      if (!repBox) {
-        const admDash = document.getElementById('adminDashboard');
-        repBox = document.createElement('div');
-        repBox.id = 'adminRepsContainer';
-        repBox.className = 'card';
-        repBox.style.marginTop = '12px';
-        admDash.insertBefore(repBox, document.getElementById('adminDoctorEditBox'));
+      if (docId) {
+        const panel = document.getElementById(`docRepsPanel_${docId}`);
+        if (panel) panel.classList.add('hidden');
+        toggleDocRepsPanel(docId, docName || '');
+      } else {
+        loadAdminData();
       }
-      const snap = await getDocs(collection(db, 'representatives'));
-      if (snap.empty) {
-        repBox.innerHTML = '<h3>Representatives (Soul Codes)</h3><p style="font-size:12px; color:#64748b;">No representatives registered yet.</p>';
+    };
+
+    window.toggleDocRepsPanel = async function(docId, docName) {
+      const panel = document.getElementById(`docRepsPanel_${docId}`);
+      if (!panel) return;
+      if (!panel.classList.contains('hidden')) {
+        panel.classList.add('hidden');
         return;
       }
-      let html = '<h3>Representatives (Soul Codes)</h3>';
-      snap.forEach(d => {
+      panel.classList.remove('hidden');
+      panel.innerHTML = '<p style="font-size:12px; color:#64748b;">Loading representatives & settlement...</p>';
+
+      const [repSnap, bSnap] = await Promise.all([
+        getDocs(query(collection(db, 'representatives'), where('doctorId', '==', docId))),
+        getDocs(query(collection(db, 'bookings'), where('doctorId', '==', docId)))
+      ]);
+
+      let pendingPlatformFee = 0;
+      let pendingRepComm = 0;
+      let verifyingPlatformFee = 0;
+      let verifyingRepComm = 0;
+      let submittedPlatformUtr = '';
+      let submittedRepUtr = '';
+      const repStats = {};
+
+      bSnap.forEach(bd => {
+        const b = bd.data();
+        if (b.status === 'Completed' && b.soulCode && b.settlementStatus !== 'Settled') {
+          const pFee = Number(b.adminTotalCut || 0);
+          const rNet = Number(b.repNetPayable || 0);
+          if (!repStats[b.soulCode]) repStats[b.soulCode] = { unpaid: 0, count: 0 };
+          repStats[b.soulCode].unpaid += rNet;
+          repStats[b.soulCode].count += 1;
+
+          if (b.settlementStatus === 'PendingAdmin') {
+            verifyingPlatformFee += pFee;
+            verifyingRepComm += rNet;
+            if (b.platformFeeUtr) submittedPlatformUtr = b.platformFeeUtr;
+            if (b.repPayoutUtr) submittedRepUtr = b.repPayoutUtr;
+          } else {
+            pendingPlatformFee += pFee;
+            pendingRepComm += rNet;
+          }
+        }
+      });
+
+      let html = `<div style="font-weight:700; font-size:13px; color:#1e293b; margin-bottom:6px;">Representatives & Settlement — ${docName}</div>`;
+
+      html += `<div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:6px; padding:8px; margin-bottom:8px; font-size:12px;">
+        <div>Unpaid Platform Service Fee: <b>₹${pendingPlatformFee}</b> • Unpaid Rep Comm: <b>₹${pendingRepComm}</b></div>`;
+      if (verifyingPlatformFee > 0 || verifyingRepComm > 0) {
+        html += `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed #f59e0b; color:#92400e;">
+          <div><strong>⏳ UTR Submitted for Verification:</strong></div>
+          <div>Platform Service Fee: <b>₹${verifyingPlatformFee}</b> (UTR: <b>${submittedPlatformUtr || 'N/A'}</b>)</div>
+          <div>Rep Commission Payout: <b>₹${verifyingRepComm}</b> (UTR: <b>${submittedRepUtr || 'N/A'}</b>)</div>
+          <div class="btn-row" style="margin-top:6px;">
+            <button class="btn-success" style="padding:5px 9px; font-size:11px;" onclick="verifyDoctorSettlement('${docId}','${docName.replace(/'/g, "\\'")}',true)">Verify & Approve (Reset to ₹0)</button>
+            <button class="btn-danger" style="padding:5px 9px; font-size:11px;" onclick="verifyDoctorSettlement('${docId}','${docName.replace(/'/g, "\\'")}',false)">Reject UTR</button>
+          </div>
+        </div>`;
+      }
+      html += `</div>`;
+
+      if (repSnap.empty) {
+        html += '<p style="font-size:12px; color:#64748b;">No representatives added for this doctor.</p>';
+        panel.innerHTML = html;
+        return;
+      }
+
+      repSnap.forEach(d => {
         const r = d.data();
         const commText = r.commType === 'percent' ? `${r.commValue}%` : `₹${r.commValue}`;
-        html += `<div style="border-bottom:1px solid #e2e8f0; padding:7px 0; font-size:12px;">
-          <strong>${r.repName}</strong> (${r.repPhone}) • Dr. ${r.doctorName} <span class="badge ${r.approved ? 'badge-approved' : 'badge-pending'}">${r.approved ? 'Active' : 'Pending'}</span>
-          <div>Soul Code: <b>${r.soulCode}</b> • Agreed Comm: <b>${commText}</b></div>
+        const st = repStats[r.soulCode] || { unpaid: 0, count: 0 };
+        html += `<div style="background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:7px; margin-bottom:6px; font-size:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>${r.repName} (${r.repPhone})</strong>
+            <span class="badge ${r.approved ? 'badge-approved' : 'badge-pending'}">${r.approved ? 'Active' : 'Pending'}</span>
+          </div>
+          <div style="margin-top:3px;">Soul Code: <b>${r.soulCode}</b> • Comm: <b>${commText}</b> • UPI: <b>${r.repUpiId || 'Not set'}</b></div>
+          <div style="margin-top:2px; color:#1e3a8a;">Unpaid Bookings: <b>${st.count}</b> • Pending Commission: <b>₹${st.unpaid}</b></div>
           <div class="btn-row" style="margin-top:5px;">
-            <button class="${r.approved ? 'btn-warning' : 'btn-success'}" style="padding:5px 9px; font-size:11px;" onclick="toggleRepApprove('${d.id}',${!!r.approved})">${r.approved ? 'Deactivate' : 'Approve Soul Code'}</button>
-            <button class="btn-danger" style="padding:5px 9px; font-size:11px;" onclick="deleteRepresentative('${d.id}','admin')">Delete</button>
+            <button class="${r.approved ? 'btn-warning' : 'btn-success'}" style="padding:4px 8px; font-size:11px;" onclick="toggleRepApprove('${d.id}',${!!r.approved},'${docId}','${docName.replace(/'/g, "\\'")}')">${r.approved ? 'Deactivate' : 'Approve Soul Code'}</button>
+            <button class="btn-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteRepresentative('${d.id}','admin')">Delete</button>
           </div>
         </div>`;
       });
-      repBox.innerHTML = html;
+      panel.innerHTML = html;
     };
 
+    window.verifyDoctorSettlement = async function(docId, docName, isApproved) {
+      const msg = isApproved
+        ? 'Confirm you received the Platform Service Fee and verify Rep payout? This will reset pending balances to ₹0.'
+        : 'Reject submitted UTR and send back to Doctor as unpaid?';
+      if (!confirm(msg)) return;
+      const bSnap = await getDocs(query(collection(db, 'bookings'), where('doctorId', '==', docId)));
+      for (const bd of bSnap.docs) {
+        const b = bd.data();
+        if (b.status === 'Completed' && b.soulCode && b.settlementStatus === 'PendingAdmin') {
+          await updateDoc(doc(db, 'bookings', bd.id), {
+            settlementStatus: isApproved ? 'Settled' : 'Unpaid',
+            settledAt: isApproved ? todayStr() : ''
+          });
+        }
+      }
+      alert(isApproved ? 'Settlement Verified & Approved! Balances reset to ₹0.' : 'UTR Rejected. Doctor can re-submit valid UTR.');
+      const panel = document.getElementById(`docRepsPanel_${docId}`);
+      if (panel) panel.classList.add('hidden');
+      toggleDocRepsPanel(docId, docName);
+    };
     window.logoutUser = async () => { await signOut(auth); location.reload(); };
   </script>
 </body>
