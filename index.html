@@ -1321,7 +1321,7 @@
             <p>Date: ${bk.date} ${bk.timeSlot ? '• Time: <b>' + bk.timeSlot + '</b>' : ''}</p>
             ${healthHtml}
             <p style="font-size:12px; color:#15803d;">Clinic Fee: <b>${feeDisplay}</b></p>
-                        ${bk.soulCode ? `<p style="font-size:11px; color:#1e3a8a; background:#eff6ff; padding:4px 7px; border-radius:5px; margin-top:4px;">Soul Code: <b>${bk.soulCode}</b> (${bk.repName}) • Rep Comm: <b>₹${bk.repGrossComm || 0}</b> • Admin Share (Doc): <b>₹${bk.adminFromDoc || 0}</b></p>` : ''}
+                        ${bk.soulCode ? `<p style="font-size:11px; color:#1e3a8a; background:#eff6ff; padding:4px 7px; border-radius:5px; margin-top:4px;">Soul Code: <b>${bk.soulCode}</b> (${bk.repName}) • Rep Comm: <b>₹${bk.repGrossComm || 0}</b> • Platform Service Fee (Doc): <b>₹${bk.adminFromDoc || 0}</b></p>` : ''}
 
             ${(bk.status !== 'Completed' && bk.status !== 'Cancelled') ? `
             <div class="btn-row">
@@ -1526,7 +1526,8 @@
               <button class="btn-edit" style="margin-top:0; padding:6px 10px; font-size:12px;" onclick="openAdminDoctorEdit('${i.id}')">Edit</button>
               <button class="btn-danger" style="padding:6px 10px; font-size:12px;" onclick="delDoc('${i.id}','${i.name}')">Delete</button>
               ${i.mapLink ? `<a class="btn-map" style="margin-top:0; padding:6px 10px; font-size:12px;" target="_blank" href="${i.mapLink}">Map</a>` : ''}
-                          <button class="btn-primary" style="margin-top:0; padding:6px 10px; font-size:12px; background:#7c3aed;" onclick="toggleDocRepsPanel('${i.id}','${i.name.replace(/'/g, "\\'")}')">Reps</button>
+                  <button class="btn-primary" style="width:auto; margin-top:0; padding:6px 10px; font-size:12px; background:#7c3aed;"
+ onclick="toggleDocRepsPanel('${i.id}','${i.name.replace(/'/g, "\\'")}')">Reps</button>
             </div>
             <div id="docRepsPanel_${i.id}" class="hidden" style="margin-top:10px; padding:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px;"></div>
           </div>`;
