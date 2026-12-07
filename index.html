@@ -1240,12 +1240,29 @@
       loadPatientBookings();
     };
 
+        function isSlotStarted(dateStr, timeSlotStr) {
+      if (!dateStr) return true;
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const nowIso = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      return nowIso >= getSlotTimestamp(dateStr, timeSlotStr);
+    }
+
     window.updateBookingStatus = async function(bkId, newStatus, roleView) {
+      if (newStatus === 'Completed') {
+        const snap = await getDoc(doc(db, 'appointments', bkId));
+        if (snap.exists()) {
+          const bk = snap.data();
+          if (!isSlotStarted(bk.date, bk.timeSlot)) {
+            alert(`Cannot mark as Completed before appointment time (${bk.date} at ${bk.timeSlot || 'scheduled slot'}).`);
+            return;
+          }
+        }
+      }
       await updateDoc(doc(db, 'appointments', bkId), { status: newStatus });
       if (roleView === 'doctor') { loadDoctorBookings(); renderDoctorSlotGrid(); }
       else { loadAdminBookings(); }
     };
-
     function statusBadgeHtml(st) {
       const cls = st === 'Completed' ? 'badge-completed' : st === 'Cancelled' ? 'badge-cancelled' : st === 'Pending Verification' ? 'badge-pending' : '';
       return `<span class="badge ${cls}">${st}</span>`;
@@ -1325,7 +1342,8 @@
 
             ${(bk.status !== 'Completed' && bk.status !== 'Cancelled') ? `
             <div class="btn-row">
-              <button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','doctor')">Complete</button>
+             ${isSlotStarted(bk.date, bk.timeSlot) ? `<button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','doctor')">Complete</button>` : ''}
+ 
               <button class="btn-warning" onclick="openRescheduleBox('${bk.id}','${bk.doctorId}','${bk.date}','doctor')">Reschedule</button>
               <button class="btn-danger" onclick="if(confirm('Are you sure you want to cancel this appointment?')) updateBookingStatus('${bk.id}','Cancelled','doctor')">Cancel</button>
             </div>
@@ -1698,7 +1716,7 @@
             <div class="btn-row">
               ${verifyBtn}
               ${(bk.status !== 'Completed' && bk.status !== 'Cancelled') ? `
-              <button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','admin')">Complete</button>
+              ${isSlotStarted(bk.date, bk.timeSlot) ? `<button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','admin')">Complete</button>` : ''}
               <button class="btn-warning" onclick="openRescheduleBox('${bk.id}','${bk.doctorId}','${bk.date}','admin')">Reschedule</button>
               <button class="btn-danger" onclick="if(confirm('Are you sure you want to cancel this appointment?')) updateBookingStatus('${bk.id}','Cancelled','admin')">Cancel</button>
               ` : ''}
