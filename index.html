@@ -1107,13 +1107,23 @@
       });
     };
 
-    async function checkFreeFollowup(patientId, doctorId, targetDateStr, validityDays) {
+        async function checkFreeFollowup(patientId, doctorId, targetDateStr, validityDays, patName, patAge, patGender) {
       if (!validityDays || validityDays <= 0) return { isFree: false, lastDate: '' };
+      const normName = (patName || '').trim().toLowerCase();
+      const normAge = (patAge || '').trim();
+      const normGender = (patGender || '').trim().toLowerCase();
+
       const snap = await getDocs(query(collection(db, 'appointments'), where('patientId', '==', patientId), where('doctorId', '==', doctorId)));
       let latestCompletedDate = '';
       snap.forEach(d => {
         const bk = d.data();
-        if (bk.status === 'Completed' && bk.date && bk.date <= targetDateStr) {
+        const bkName = (bk.patientName || '').trim().toLowerCase();
+        const bkAge = (bk.patientAge || '').trim();
+        const bkGender = (bk.patientGender || '').trim().toLowerCase();
+
+        const isSamePatient = (bkName === normName) && (!bkAge || !normAge || bkAge === normAge) && (!bkGender || !normGender || bkGender === normGender);
+
+        if (bk.status === 'Completed' && isSamePatient && bk.date && bk.date <= targetDateStr) {
           if (bk.date > latestCompletedDate) latestCompletedDate = bk.date;
         }
       });
@@ -1125,7 +1135,6 @@
       const diffDays = Math.floor((d2 - d1) / (1000 * 60 * 60 * 24));
       return { isFree: diffDays >= 0 && diffDays <= validityDays, lastDate: latestCompletedDate };
     }
-
     window.bookSlot = async function(docId) {
       const date = document.getElementById(`date_${docId}`).value;
       const timeSlot = selectedSlots[docId];
@@ -1139,19 +1148,20 @@
       chk.forEach(c => { if (c.data().status !== 'Cancelled') already = true; });
       if (already) { alert('This slot was just booked by someone else!'); return loadPatSlots(docId); }
 
-      const docSnap = await getDoc(doc(db, 'users', docId));
+            const docSnap = await getDoc(doc(db, 'users', docId));
       const docInfo = docSnap.data();
       const validityDays = Number(docInfo.followupDays || 0);
-      const followRes = await checkFreeFollowup(currentUserData.uid, docId, date, validityDays);
+
+      const patNameInput = (document.getElementById(`patName_${docId}`)?.value || '').trim() || currentUserData.name;
+      const patAge = (document.getElementById(`patAge_${docId}`)?.value || '').trim();
+      const patGender = (document.getElementById(`patGender_${docId}`)?.value || '').trim();
+
+      const followRes = await checkFreeFollowup(currentUserData.uid, docId, date, validityDays, patNameInput, patAge, patGender);
 
       const applicableDocFee = followRes.isFree ? 0 : Number(docInfo.fee || 0);
       const feeNote = followRes.isFree
-        ? `₹0 (Free Follow-up - Valid within ${validityDays} days of visit on ${followRes.lastDate})`
+        ? `₹0 (Free Follow-up for ${patNameInput} - Valid within ${validityDays} days of visit on ${followRes.lastDate})`
         : `₹${applicableDocFee} (To be paid at Clinic)`;
-
-            const patNameInput = (document.getElementById(`patName_${docId}`)?.value || '').trim() || currentUserData.name;
-      const patAge = (document.getElementById(`patAge_${docId}`)?.value || '').trim();
-      const patGender = (document.getElementById(`patGender_${docId}`)?.value || '').trim();
       const patWeight = (document.getElementById(`patWeight_${docId}`)?.value || '').trim();
       const patOtherCond = (document.getElementById(`patOtherCond_${docId}`)?.value || '').trim();
       const patSymptoms = (document.getElementById(`patSymptoms_${docId}`)?.value || '').trim();
@@ -1276,7 +1286,7 @@
       return `${dateStr || '0000-00-00'}T${hh}:${mm}`;
     }
 
-    async function loadPatientBookings() {
+        async function loadPatientBookings() {
       const box = document.getElementById('patientBookings');
       const snap = await getDocs(query(collection(db, 'appointments'), where('patientId', '==', currentUserData.uid)));
       let pList = [];
@@ -1288,15 +1298,32 @@
       pList.forEach(bk => {
         const token = bk.id.slice(-5).toUpperCase();
         const feeDisplay = bk.followupNote ? bk.followupNote : `₹${bk.fee || 0}`;
+        let slipBanner = '';
+        if (bk.status === 'Pending Verification') {
+          slipBanner = `<div style="margin-top:8px; padding:8px 10px; background:#fffbeb; border:1px solid #f59e0b; border-radius:6px; font-size:12px; color:#92400e;">
+            ⏳ <b>Payment Verification Pending</b> (UTR: ${bk.utr || 'N/A'}) — Your confirmed clinic slip will appear here once Admin verifies payment.
+          </div>`;
+        } else if (bk.status === 'Booked') {
+          slipBanner = `<div style="margin-top:8px; padding:10px; background:#ecfdf5; border:1.5px solid #10b981; border-radius:8px; font-size:12px; color:#065f46;">
+            <div style="font-weight:700; font-size:13px; color:#047857; margin-bottom:3px;">✅ Confirmed Appointment Slip (Token #${token})</div>
+            <div>Patient: <b>${bk.patientName}</b> ${bk.patientAge ? `(${bk.patientAge}y${bk.patientGender ? ', ' + bk.patientGender : ''})` : ''}</div>
+            <div>Doctor: <b>${bk.doctorName}</b> ${bk.clinicName ? `• ${bk.clinicName}` : ''}</div>
+            <div>Schedule: <b>${bk.date}</b> at <b>${bk.timeSlot || ''}</b></div>
+            <div>Clinic Fee: <b>${feeDisplay}</b></div>
+            <div style="margin-top:4px; font-size:11px; color:#059669;">📸 Take a screenshot of this confirmed slip to show at the clinic.</div>
+          </div>`;
+        }
         box.innerHTML += `<div class="card">
           <strong>${bk.doctorName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
+          <p style="margin:4px 0; font-size:12px; color:#334155;">Patient: <b>${bk.patientName}</b></p>
           <p>${bk.clinicName ? bk.clinicName + ' • ' : ''}Date: ${bk.date} ${bk.timeSlot ? '• Time: <b>' + bk.timeSlot + '</b>' : ''}</p>
           <p style="font-size:12px; color:#0f294a;">Clinic Fee: <b>${feeDisplay}</b> ${bk.bookingFee ? '• Booking Fee: ₹' + bk.bookingFee : ''}</p>
+          ${slipBanner}
         </div>`;
       });
     }
 
-        window.loadDoctorBookings = async function() {
+    window.loadDoctorBookings = async function() {
       const box = document.getElementById('doctorBookings');
       const filterEl = document.getElementById('docBookingFilterDate');
       const filterDate = filterEl ? filterEl.value.trim() : '';
@@ -1313,11 +1340,15 @@
         if (filterDate) {
           list = list.filter(bk => (bk.date || '').trim() === filterDate);
         }
-        list.sort((a, b) => getSlotTimestamp(a.date, a.timeSlot).localeCompare(getSlotTimestamp(b.date, b.timeSlot)));
-
+        list.sort((a, b) => {
+          const aDone = (a.status === 'Completed' || a.status === 'Cancelled') ? 1 : 0;
+          const bDone = (b.status === 'Completed' || b.status === 'Cancelled') ? 1 : 0;
+          if (aDone !== bDone) return aDone - bDone;
+          return getSlotTimestamp(a.date, a.timeSlot).localeCompare(getSlotTimestamp(b.date, b.timeSlot));
+        });
 
         box.innerHTML = list.length === 0 ? `<p>${filterDate ? 'No appointments found for ' + filterDate + '.' : 'No appointments found.'}</p>` : '';
-                list.forEach(bk => {
+        list.forEach(bk => {
           const token = bk.id.slice(-5).toUpperCase();
           const feeDisplay = bk.followupNote ? bk.followupNote : `₹${bk.fee || 0}`;
           const vitals = [
@@ -1338,12 +1369,11 @@
             <p>Date: ${bk.date} ${bk.timeSlot ? '• Time: <b>' + bk.timeSlot + '</b>' : ''}</p>
             ${healthHtml}
             <p style="font-size:12px; color:#15803d;">Clinic Fee: <b>${feeDisplay}</b></p>
-                        ${bk.soulCode ? `<p style="font-size:11px; color:#1e3a8a; background:#eff6ff; padding:4px 7px; border-radius:5px; margin-top:4px;">Soul Code: <b>${bk.soulCode}</b> (${bk.repName}) • Rep Comm: <b>₹${bk.repGrossComm || 0}</b> • Platform Service Fee (Doc): <b>₹${bk.adminFromDoc || 0}</b></p>` : ''}
+            ${bk.soulCode ? `<p style="font-size:11px; color:#1e3a8a; background:#eff6ff; padding:4px 7px; border-radius:5px; margin-top:4px;">Soul Code: <b>${bk.soulCode}</b> (${bk.repName}) • Rep Comm: <b>₹${bk.repGrossComm || 0}</b> • Platform Service Fee (Doc): <b>₹${bk.adminFromDoc || 0}</b></p>` : ''}
 
             ${(bk.status !== 'Completed' && bk.status !== 'Cancelled') ? `
             <div class="btn-row">
-             ${isSlotStarted(bk.date, bk.timeSlot) ? `<button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','doctor')">Complete</button>` : ''}
- 
+              ${isSlotStarted(bk.date, bk.timeSlot) ? `<button class="btn-success" onclick="updateBookingStatus('${bk.id}','Completed','doctor')">Complete</button>` : ''}
               <button class="btn-warning" onclick="openRescheduleBox('${bk.id}','${bk.doctorId}','${bk.date}','doctor')">Reschedule</button>
               <button class="btn-danger" onclick="if(confirm('Are you sure you want to cancel this appointment?')) updateBookingStatus('${bk.id}','Cancelled','doctor')">Cancel</button>
             </div>
