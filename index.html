@@ -1828,8 +1828,9 @@
       bSnap.forEach(bd => {
         const b = bd.data();
         if (b.status === 'Completed' && b.soulCode && b.settlementStatus !== 'Settled') {
-          const pFee = Number(b.adminTotalCut || 0);
-          const rNet = Number(b.repNetPayable || 0);
+                  const pFee = Number(b.adminTotalCut || (Number(b.adminFromDoc || 0) + Number(b.adminFromRep || 0)));
+        const rNet = Number(b.repNetPayable || (Number(b.repGrossComm || 0) - Number(b.adminFromRep || 0)));
+
           if (!repStats[b.soulCode]) repStats[b.soulCode] = { unpaid: 0, count: 0 };
           repStats[b.soulCode].unpaid += rNet;
           repStats[b.soulCode].count += 1;
