@@ -823,17 +823,35 @@
         }
       });
 
-      quotaEl.innerHTML = `Approved Limit: <strong>${snap.size} / ${maxLimit}</strong> • Platform Service Fee: <strong>${docCut}%</strong> (Doctor) / <strong>${repCut}%</strong> (Rep)`;
-      document.getElementById('docAddRepForm').classList.toggle('hidden', snap.size >= maxLimit);submitDoctorSettlement
+            QuotaEl.innerHTML = `Approved Limit: <strong>${snap.size} / ${maxLimit}</strong> • Platform Service Fee: <strong>${docCut}%</strong> (Doctor) / <strong>${repCut}%</strong> (Rep)`;
+      document.getElementById('docAddRepForm').classList.toggle('hidden', snap.size >= maxLimit);
+
+      let adminUpi = '';
+      try {
+        const setSnap = await getDocs(collection(db, 'platform_settings'));
+        setSnap.forEach(s => { if (s.data().adminUpiId) adminUpi = s.data().adminUpiId.trim(); });
+      } catch (e) { console.log(e); }
+
+      const adminUpiLink = adminUpi
+        ? `upi://pay?pa=${encodeURIComponent(adminUpi)}&pn=${encodeURIComponent('Platform Admin')}&am=${totalPendingPlatformFee}&cu=INR&tn=${encodeURIComponent('Platform Service Fee')}`
+        : '';
+
       let summaryHtml = `<div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:10px; margin-bottom:10px; font-size:12px;">
         <div style="font-weight:700; color:#166534; margin-bottom:4px;">Month-End Settlement Summary</div>
         <div>Pending Platform Service Fee: <strong>₹${totalPendingPlatformFee}</strong></div>
         <div>Pending Rep Commission Total: <strong>₹${totalPendingRepComm}</strong></div>
         ${hasPendingApproval ? `<div style="color:#b45309; font-weight:600; margin-top:5px;">⏳ Payment UTR submitted — Waiting for Admin Verification & Approval</div>` : ''}
         ${(totalPendingPlatformFee > 0 || totalPendingRepComm > 0) ? `
-          <button class="btn-success" style="padding:6px 10px; font-size:12px; margin-top:7px;" onclick="document.getElementById('docSettleForm').classList.toggle('hidden')">Pay & Submit UTR for Admin Approval</button>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:7px;">
+            ${totalPendingPlatformFee > 0 ? (adminUpiLink
+              ? `<a href="${adminUpiLink}" style="background:#1d4ed8; color:#fff; text-decoration:none; padding:6px 10px; border-radius:5px; font-size:12px; font-weight:600; display:inline-block;">1-Click Pay Admin ₹${totalPendingPlatformFee} via UPI</a>`
+              : `<span style="font-size:11px; color:#b45309; background:#fef3c7; padding:4px 8px; border-radius:4px;">Admin UPI ID not set yet</span>`) : ''}
+            <button class="btn-success" style="padding:6px 10px; font-size:12px;" onclick="document.getElementById('docSettleForm').classList.toggle('hidden')">Submit UTR for Admin Approval</button>
+          </div>
           <div id="docSettleForm" class="hidden" style="margin-top:8px; padding:8px; background:#fff; border:1px solid #cbd5e1; border-radius:6px;">
-            <div style="font-size:11px; color:#475569; margin-bottom:6px;">Pay Platform Fee (<b>₹${totalPendingPlatformFee}</b>) to Admin UPI & Rep Commission (<b>₹${totalPendingRepComm}</b>) to Rep UPI, then enter UTR details below:</div>
+            <div style="font-size:11px; color:#475569; margin-bottom:6px;">
+              ${adminUpi ? `Admin UPI: <b>${adminUpi}</b> • ` : ''}Pay Platform Fee (<b>₹${totalPendingPlatformFee}</b>) & Rep Commission (<b>₹${totalPendingRepComm}</b>), then enter UTR details below:
+            </div>
             <input type="text" id="docPlatformUtr" placeholder="Platform Service Fee UTR No. (₹${totalPendingPlatformFee})" style="margin-bottom:6px; font-size:12px;" />
             <input type="text" id="docRepUtr" placeholder="Rep Commission Payment UTR / Note (₹${totalPendingRepComm})" style="margin-bottom:6px; font-size:12px;" />
             <button class="btn-primary" style="padding:6px 10px; font-size:12px;" onclick="submitDoctorSettlement()">Submit UTR for Admin Approval</button>
@@ -854,21 +872,30 @@
         let repCompletedCount = 0;
         allCompleted.forEach(b => {
           if (b.soulCode === r.soulCode && b.settlementStatus !== 'Settled') {
-            repUnpaid += Number(b.repNetPayable || 0);
+            repUnpaid += Number(b.repNetPayable || (Number(b.repGrossComm || 0) - Number(b.adminFromRep || 0)));
             repCompletedCount++;
           }
         });
+        const cleanRepUpi = (r.repUpiId || '').trim();
+        const repUpiLink = (cleanRepUpi && repUnpaid > 0)
+          ? `upi://pay?pa=${encodeURIComponent(cleanRepUpi)}&pn=${encodeURIComponent(r.repName || 'Representative')}&am=${repUnpaid}&cu=INR&tn=${encodeURIComponent('Commission ' + r.soulCode)}`
+          : '';
+
         repsHtml += `<div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:8px; margin-bottom:6px; font-size:12px;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <strong>${r.repName} (${r.repPhone})</strong>
             <span class="badge ${r.approved ? 'badge-approved' : 'badge-pending'}">${r.approved ? 'Active' : 'Pending Admin'}</span>
           </div>
           <div style="margin-top:4px; color:#1e3a8a;">Soul Code: <strong style="font-size:13px; background:#eff6ff; padding:2px 6px; border-radius:4px;">${r.soulCode}</strong> • Commission: <b>${commText}</b></div>
-          <div style="margin-top:3px; color:#334155;">UPI ID: <b>${r.repUpiId || 'Not Provided'}</b> • Unpaid Bookings: <b>${repCompletedCount}</b> • Payable: <strong style="color:#b45309;">₹${repUnpaid}</strong></div>
-          <button class="btn-danger" style="padding:4px 8px; font-size:11px; margin-top:6px;" onclick="deleteRepresentative('${d.id}','doctor')">Remove</button>
+          <div style="margin-top:3px; color:#334155;">UPI ID: <b>${cleanRepUpi || 'Not Provided'}</b> • Unpaid Bookings: <b>${repCompletedCount}</b> • Payable: <strong style="color:#b45309;">₹${repUnpaid}</strong></div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">
+            ${repUpiLink ? `<a href="${repUpiLink}" style="background:#059669; color:#fff; text-decoration:none; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:600; display:inline-block;">1-Click Pay Rep ₹${repUnpaid} via UPI</a>` : ''}
+            <button class="btn-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteRepresentative('${d.id}','doctor')">Remove</button>
+          </div>
         </div>`;
       });
       listEl.innerHTML = summaryHtml + repsHtml;
+
     };
 
     window.submitDoctorSettlement = async function() {
@@ -1737,11 +1764,14 @@
             pendingVerifyCount++;
           }
         });
+        let currentAdminUpi = '';
+        const setSnap = await getDocs(collection(db, 'platform_settings'));
+        setSnap.forEach(s => { if (s.data().adminUpiId) currentAdminUpi = s.data().adminUpiId; });
 
         if (revBox) {
           const utrDocList = [...pendingUtrDocs].join(', ');
           const repDocList = [...pendingRepDocs].join(', ');
-          revBox.innerHTML = `<h3 style="margin:0 0 6px; color:#1e3a8a;">Admin Commission & Booking Summary</h3>
+                   revBox.innerHTML = `<h3 style="margin:0 0 6px; color:#1e3a8a;">Admin Commission & Booking Summary</h3>
             <p style="font-size:13px; color:#1e293b;">Verified Bookings: <strong>${totalVerifiedCount}</strong> • Total Booking Fee Earned: <strong style="color:#15803d;">₹${totalEarnings}</strong></p>
             <p style="font-size:12px; color:#b45309;">Pending Patient UPI Verification: <strong>${pendingVerifyCount}</strong></p>
             ${(pendingUtrDocs.size > 0 || pendingRepApprovals > 0) ? `
@@ -1749,8 +1779,25 @@
                 ${pendingUtrDocs.size > 0 ? `<div>⏳ <b>Settlement UTR Pending (${pendingUtrDocs.size} Doctor):</b> ${utrDocList}</div>` : ''}
                 ${pendingRepApprovals > 0 ? `<div>👤 <b>New Rep Approval Pending (${pendingRepApprovals}):</b> ${repDocList}</div>` : ''}
               </div>
-            ` : `<p style="font-size:11px; color:#15803d; margin-top:4px;">✓ No pending Doctor UTRs or Rep approvals</p>`}`;
+            ` : `<p style="font-size:11px; color:#15803d; margin-top:4px;">✓ No pending Doctor UTRs or Rep approvals</p>`}
+            <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #cbd5e1; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <input type="text" id="adminUpiInput" value="${currentAdminUpi}" placeholder="Admin UPI ID (e.g. name@okicici)" style="flex:1; min-width:170px; padding:5px 8px; font-size:12px; margin:0;" />
+              <button class="btn-primary" style="padding:5px 10px; font-size:12px; width:auto;" onclick="saveAdminUpi()">Save Admin UPI</button>
+            </div>`;
         }
+
+        window.saveAdminUpi = async function() {
+          const upi = document.getElementById('adminUpiInput')?.value.trim();
+          if (!upi || !upi.includes('@')) { alert('Please enter a valid UPI ID (e.g. name@okicici)'); return; }
+          const setSnap = await getDocs(collection(db, 'platform_settings'));
+          if (setSnap.empty) {
+            await addDoc(collection(db, 'platform_settings'), { adminUpiId: upi, updatedAt: todayStr() });
+          } else {
+            await updateDoc(doc(db, 'platform_settings', setSnap.docs[0].id), { adminUpiId: upi, updatedAt: todayStr() });
+          }
+          alert('Admin UPI ID saved: ' + upi);
+        };
+ 
         let bList = adminFilterDate ? allList.filter(bk => (bk.date || '').trim() === adminFilterDate) : allList;
         bList.sort((a, b) => getSlotTimestamp(b.date, b.timeSlot).localeCompare(getSlotTimestamp(a.date, a.timeSlot)));
 
