@@ -1786,7 +1786,7 @@
 
       const [repSnap, bSnap] = await Promise.all([
         getDocs(query(collection(db, 'representatives'), where('doctorId', '==', docId))),
-        getDocs(query(collection(db, 'bookings'), where('doctorId', '==', docId)))
+        getDocs(query(collection(db, 'appointments'), where('doctorId', '==', docId)))
       ]);
 
       let pendingPlatformFee = 0;
@@ -1866,11 +1866,11 @@
         ? 'Confirm you received the Platform Service Fee and verify Rep payout? This will reset pending balances to ₹0.'
         : 'Reject submitted UTR and send back to Doctor as unpaid?';
       if (!confirm(msg)) return;
-      const bSnap = await getDocs(query(collection(db, 'bookings'), where('doctorId', '==', docId)));
+      const bSnap = await getDocs(query(collection(db, 'appointments'), where('doctorId', '==', docId)));
       for (const bd of bSnap.docs) {
         const b = bd.data();
         if (b.status === 'Completed' && b.soulCode && b.settlementStatus === 'PendingAdmin') {
-          await updateDoc(doc(db, 'bookings', bd.id), {
+          await updateDoc(doc(db, 'appointments', bd.id), {
             settlementStatus: isApproved ? 'Settled' : 'Unpaid',
             settledAt: isApproved ? todayStr() : ''
           });
