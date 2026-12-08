@@ -66,10 +66,13 @@
       </div>
                <div id="roleDiv">
         <label>Account Type:</label>
-        <select id="roleSelect" onchange="toggleRoleFields()">
-          <option value="patient">Patient (Mobile Number Only)</option>
-          <option value="doctor" selected>Doctor</option>
-        </select>
+             <select id="roleSelect" onchange="toggleRoleFields()">
+       <option value="patient">Patient (Mobile Number Only)</option>
+       <option value="doctor" selected>Doctor</option>
+       <option value="representative">Representative (Mobile + Soul Code)</option>
+       <option value="receptionist">Receptionist (Mobile + Reception Code)</option>
+     </select>
+
       </div>
       <div id="namePhoneDiv">
         <input type="text" id="fullName" placeholder="Full Name" />
@@ -102,6 +105,10 @@
 
         <input type="number" id="fee" placeholder="Consultation Fee (₹)" />
       </div>
+            <div id="staffCodeDiv" class="hidden">
+        <input type="text" id="staffCode" placeholder="Enter Soul Code (e.g. ATH-1911) or Reception Code" style="text-transform:uppercase;" />
+      </div>
+
       <button id="submitBtn" class="btn-primary" onclick="handleAuth()">Register</button>
       <div id="messageBox" class="error-msg"></div>
     </div>
@@ -218,6 +225,17 @@
           </div>
           <div id="doctorRepsList"></div>
         </div>
+        <div id="doctorReceptionSection" class="card" style="border-color:#a7f3d0; background:#f0fdf4;">
+          <h3 style="color:#065f46;">My Clinic Receptionist (Phone & Walk-in Bookings)</h3>
+          <p style="font-size:12px; color:#475569; margin-bottom:8px;">Add your clinic receptionist with your Clinic UPI ID. Once Admin approves, they can manage phone bookings & show your UPI QR.</p>
+          <div id="docAddRecForm" style="background:#fff; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
+            <input type="text" id="recName" placeholder="Receptionist Full Name" />
+            <input type="tel" id="recPhone" placeholder="Receptionist Mobile (10 digits)" maxlength="10" />
+            <input type="text" id="recClinicUpi" placeholder="Doctor Clinic UPI ID for QR (e.g. clinic@okicici)" style="margin-bottom:8px;" />
+            <button class="btn-success" style="padding:9px; font-size:13px;" onclick="addDoctorReceptionist()">+ Add Receptionist (For Admin Approval)</button>
+          </div>
+          <div id="doctorRecList"></div>
+        </div>
 
         <div class="card">
           <h3>Clinic Time Slot Control (15-Min)</h3>
@@ -235,6 +253,36 @@
           <button class="btn-warning" style="white-space:nowrap;" onclick="document.getElementById('docBookingFilterDate').value=''; loadDoctorBookings();">All Dates</button>
         </div>
         <div id="doctorBookings">Loading...</div>
+      </div>
+      <div id="representativeDashboard" class="hidden">
+        <div id="repSummaryCard" class="card" style="background:#eff6ff; border-color:#93c5fd;"></div>
+        <h3 style="margin-top:14px;">My Referred Appointments</h3>
+        <div id="repBookingsList">Loading...</div>
+      </div>
+
+      <div id="receptionistDashboard" class="hidden">
+        <div id="recClinicUpiCard" class="card" style="background:#f0fdf4; border-color:#86efac; text-align:center;"></div>
+        <div class="card">
+          <h3>Book Phone / Walk-in Patient</h3>
+          <input type="date" id="recBookingDate" onchange="renderReceptionSlotGrid()" />
+          <div id="recSlotGrid" class="slot-grid" style="margin-bottom:10px;"></div>
+          <input type="hidden" id="recSelectedTime" />
+          <div id="recSelectedTimeBadge" style="font-size:12px; font-weight:700; color:#1d4ed8; margin-bottom:6px;">Select a 15-min slot above</div>
+          <input type="text" id="recPatientName" placeholder="Patient Full Name" />
+          <input type="tel" id="recPatientPhone" placeholder="Patient Mobile (10 digits)" maxlength="10" />
+          <div style="display:flex; gap:6px;">
+            <input type="number" id="recPatientAge" placeholder="Age" style="flex:1;" />
+            <select id="recPatientGender" style="flex:1;">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <input type="text" id="recPatientProblem" placeholder="Problem / Symptoms (Optional)" />
+          <button class="btn-primary" onclick="bookReceptionAppointment()">Confirm Clinic Appointment</button>
+        </div>
+        <h3 style="margin-top:14px;">Clinic Appointments</h3>
+        <div id="recBookingsList">Loading...</div>
       </div>
 
       <div id="adminDashboard" class="hidden">
@@ -346,32 +394,42 @@
   </div>
 
 <script>
-        let authMode = 'register';
+      let authMode = 'register';
 
-    function toggleRoleFields() {
-      const role = document.getElementById('roleSelect').value;
-      const isPatient = role === 'patient';
-      const isReg = authMode === 'register';
+ function toggleRoleFields() {
+   const role = document.getElementById('roleSelect').value;
+   const isPatient = role === 'patient';
+   const isStaff = (role === 'representative' || role === 'receptionist');
+   const isReg = authMode === 'register';
 
-      document.getElementById('namePhoneDiv').classList.toggle('hidden', !isPatient && !isReg);
-      document.getElementById('fullName').classList.toggle('hidden', !isReg);
-      document.getElementById('phone').classList.remove('hidden');
+   if (isStaff && isReg) {
+     switchMode('login');
+     return;
+   }
 
-      document.getElementById('emailPassDiv').classList.toggle('hidden', isPatient);
-      document.getElementById('forgotWrap').classList.toggle('hidden', isPatient || isReg);
-      document.getElementById('doctorFields').classList.toggle('hidden', isPatient || !isReg);
-    }
+   document.getElementById('namePhoneDiv').classList.toggle('hidden', !isPatient && !isStaff && !isReg);
+   document.getElementById('fullName').classList.toggle('hidden', !isReg || isStaff);
+   document.getElementById('phone').classList.remove('hidden');
 
-    function switchMode(mode) {
-      authMode = mode;
-      document.getElementById('tabRegister').classList.toggle('active', mode === 'register');
-      document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
-            document.getElementById('submitBtn').innerText = mode === 'register' ? 'Register' : 'Login';
+   document.getElementById('emailPassDiv').classList.toggle('hidden', isPatient || isStaff);
+   document.getElementById('forgotWrap').classList.toggle('hidden', isPatient || isStaff || isReg);
+   document.getElementById('doctorFields').classList.toggle('hidden', isPatient || isStaff || !isReg);
+   document.getElementById('staffCodeDiv').classList.toggle('hidden', !isStaff);
+ }
 
-      document.getElementById('messageBox').innerText = '';
-      toggleRoleFields();
-    }
+ function switchMode(mode) {
+   const role = document.getElementById('roleSelect').value;
+   if (mode === 'register' && (role === 'representative' || role === 'receptionist')) {
+     document.getElementById('roleSelect').value = 'patient';
+   }
+   authMode = mode;
+   document.getElementById('tabRegister').classList.toggle('active', mode === 'register');
+   document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
+   document.getElementById('submitBtn').innerText = mode === 'register' ? 'Register' : 'Login';
 
+   document.getElementById('messageBox').innerText = '';
+   toggleRoleFields();
+ }
   </script>
 
   
@@ -507,7 +565,7 @@
       }
     };
 
-    window.handleAuth = async function() {
+        window.handleAuth = async function() {
       const msg = document.getElementById('messageBox');
       msg.style.color = '#dc2626';
       msg.innerText = 'Please wait...';
@@ -547,6 +605,35 @@
           return;
         }
 
+        if (role === 'representative' || role === 'receptionist') {
+          const phone = document.getElementById('phone').value.replace(/\D/g, '').slice(-10);
+          const code = document.getElementById('staffCode').value.trim().toUpperCase();
+          if (phone.length !== 10 || !code) {
+            return (msg.innerText = 'Please enter your 10-digit Mobile Number and Code.');
+          }
+
+          if (role === 'representative') {
+            const q = query(collection(db, 'representatives'), where('phone', '==', phone), where('soulCode', '==', code));
+            const snap = await getDocs(q);
+            if (snap.empty) return (msg.innerText = 'Invalid Mobile Number or Soul Code.');
+            const repDoc = snap.docs[0];
+            const repData = repDoc.data();
+            if (repData.active === false) return (msg.innerText = 'Your Representative account is currently inactive.');
+            localStorage.setItem('mc_staff_session', JSON.stringify({ role: 'representative', id: repDoc.id, ...repData }));
+          } else {
+            const q = query(collection(db, 'receptionists'), where('phone', '==', phone), where('recCode', '==', code));
+            const snap = await getDocs(q);
+            if (snap.empty) return (msg.innerText = 'Invalid Mobile Number or Reception Code.');
+            const recDoc = snap.docs[0];
+            const recData = recDoc.data();
+            if (!recData.approved) return (msg.innerText = 'Your Receptionist profile is pending Admin Approval.');
+            localStorage.setItem('mc_staff_session', JSON.stringify({ role: 'receptionist', id: recDoc.id, ...recData }));
+          }
+          msg.innerText = '';
+          loadStaffSession();
+          return;
+        }
+
         // Doctor / Admin Auth
         const email = document.getElementById('email').value.trim();
         const password = document.getElementById('password').value.trim();
@@ -567,7 +654,7 @@
           if (!specialization || !clinicName || !clinicAddress || !regNumber || !fee) {
             return (msg.innerText = 'Please fill in all required Doctor details (including Clinic Address).');
           }
-                    const soulOptIn = document.getElementById('regSoulOptIn')?.checked || false;
+          const soulOptIn = document.getElementById('regSoulOptIn')?.checked || false;
           const soulReqLimit = soulOptIn ? Number(document.getElementById('regSoulLimit')?.value || 1) : 0;
           const userData = {
             name, phone, email, role: 'doctor',
@@ -589,14 +676,41 @@
         msg.innerText = e.message;
       }
     };
- 
+
+    window.loadStaffSession = function() {
+      const raw = localStorage.getItem('mc_staff_session');
+      if (!raw) return false;
+      const s = JSON.parse(raw);
+      currentUserData = s;
+
+      document.getElementById('authSection').classList.add('hidden');
+      document.getElementById('dashboardSection').classList.remove('hidden');
+      document.getElementById('welcomeName').innerText = s.name;
+      document.getElementById('welcomeRole').innerText = s.role.toUpperCase();
+
+      ['patientDashboard', 'doctorDashboard', 'representativeDashboard', 'receptionistDashboard', 'adminDashboard']
+        .forEach(id => document.getElementById(id).classList.add('hidden'));
+
+      if (s.role === 'representative') {
+        document.getElementById('representativeDashboard').classList.remove('hidden');
+        if (typeof loadRepresentativeDashboard === 'function') loadRepresentativeDashboard();
+      } else if (s.role === 'receptionist') {
+        document.getElementById('receptionistDashboard').classList.remove('hidden');
+        const rdt = document.getElementById('recBookingDate');
+        if (rdt && !rdt.value) rdt.value = todayStr();
+        if (typeof loadReceptionistDashboard === 'function') loadReceptionistDashboard();
+      }
+      return true;
+    };
 
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
+        if (loadStaffSession()) return;
         document.getElementById('authSection').classList.remove('hidden');
         document.getElementById('dashboardSection').classList.add('hidden');
         return;
       }
+      localStorage.removeItem('mc_staff_session');
       const snap = await getDoc(doc(db, 'users', user.uid));
       if (!snap.exists()) { await signOut(auth); return; }
       const d = snap.data();
@@ -608,7 +722,9 @@
       document.getElementById('welcomeName').innerText = d.name;
       document.getElementById('welcomeRole').innerText = d.role.toUpperCase();
 
-      ['patientDashboard', 'doctorDashboard', 'adminDashboard'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      ['patientDashboard', 'doctorDashboard', 'representativeDashboard', 'receptionistDashboard', 'adminDashboard']
+        .forEach(id => document.getElementById(id).classList.add('hidden'));
+
       if (d.role === 'patient') {
         document.getElementById('patientDashboard').classList.remove('hidden');
         loadDoctors();
@@ -650,6 +766,7 @@
         } else {
           soulSec.classList.add('hidden');
         }
+        if (typeof loadDoctorReceptionists === 'function') loadDoctorReceptionists();
 
         const dt = document.getElementById('docManageDate');
         if (!dt.value) dt.value = todayStr();
@@ -666,6 +783,7 @@
         loadAdminData();
       }
     });
+
 
     window.toggleEditProfile = function() {
       const box = document.getElementById('doctorEditBox');
@@ -1849,7 +1967,7 @@
       }
     };
 
-    window.toggleDocRepsPanel = async function(docId, docName) {
+        window.toggleDocRepsPanel = async function(docId, docName) {
       const panel = document.getElementById(`docRepsPanel_${docId}`);
       if (!panel) return;
       if (!panel.classList.contains('hidden')) {
@@ -1857,10 +1975,11 @@
         return;
       }
       panel.classList.remove('hidden');
-      panel.innerHTML = '<p style="font-size:12px; color:#64748b;">Loading representatives & settlement...</p>';
+      panel.innerHTML = '<p style="font-size:12px; color:#64748b;">Loading staff & settlement...</p>';
 
-      const [repSnap, bSnap] = await Promise.all([
+      const [repSnap, recSnap, bSnap] = await Promise.all([
         getDocs(query(collection(db, 'representatives'), where('doctorId', '==', docId))),
+        getDocs(query(collection(db, 'receptionists'), where('doctorId', '==', docId))),
         getDocs(query(collection(db, 'appointments'), where('doctorId', '==', docId)))
       ]);
 
@@ -1875,8 +1994,8 @@
       bSnap.forEach(bd => {
         const b = bd.data();
         if (b.status === 'Completed' && b.soulCode && b.settlementStatus !== 'Settled') {
-                  const pFee = Number(b.adminTotalCut || (Number(b.adminFromDoc || 0) + Number(b.adminFromRep || 0)));
-        const rNet = Number(b.repNetPayable || (Number(b.repGrossComm || 0) - Number(b.adminFromRep || 0)));
+          const pFee = Number(b.adminTotalCut || (Number(b.adminFromDoc || 0) + Number(b.adminFromRep || 0)));
+          const rNet = Number(b.repNetPayable || (Number(b.repGrossComm || 0) - Number(b.adminFromRep || 0)));
 
           if (!repStats[b.soulCode]) repStats[b.soulCode] = { unpaid: 0, count: 0 };
           repStats[b.soulCode].unpaid += rNet;
@@ -1894,7 +2013,7 @@
         }
       });
 
-      let html = `<div style="font-weight:700; font-size:13px; color:#1e293b; margin-bottom:6px;">Representatives & Settlement — ${docName}</div>`;
+      let html = `<div style="font-weight:700; font-size:13px; color:#1e293b; margin-bottom:6px;">Representatives, Receptionists & Settlement — ${docName}</div>`;
 
       html += `<div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:6px; padding:8px; margin-bottom:8px; font-size:12px;">
         <div>Unpaid Platform Service Fee: <b>₹${pendingPlatformFee}</b> • Unpaid Rep Comm: <b>₹${pendingRepComm}</b></div>`;
@@ -1912,30 +2031,50 @@
       html += `</div>`;
 
       if (repSnap.empty) {
-        html += '<p style="font-size:12px; color:#64748b;">No representatives added for this doctor.</p>';
-        panel.innerHTML = html;
-        return;
+        html += '<p style="font-size:12px; color:#64748b; margin-bottom:8px;">No representatives added for this doctor.</p>';
+      } else {
+        repSnap.forEach(d => {
+          const r = d.data();
+          const commText = r.commType === 'percent' ? `${r.commValue}%` : `₹${r.commValue}`;
+          const st = repStats[r.soulCode] || { unpaid: 0, count: 0 };
+          html += `<div style="background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:7px; margin-bottom:6px; font-size:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>${r.repName} (${r.repPhone})</strong>
+              <span class="badge ${r.approved ? 'badge-approved' : 'badge-pending'}">${r.approved ? 'Active' : 'Pending'}</span>
+            </div>
+            <div style="margin-top:3px;">Soul Code: <b>${r.soulCode}</b> • Comm: <b>${commText}</b> • UPI: <b>${r.repUpiId || 'Not set'}</b></div>
+            <div style="margin-top:2px; color:#1e3a8a;">Unpaid Bookings: <b>${st.count}</b> • Pending Commission: <b>₹${st.unpaid}</b></div>
+            <div class="btn-row" style="margin-top:5px;">
+              <button class="${r.approved ? 'btn-warning' : 'btn-success'}" style="padding:4px 8px; font-size:11px;" onclick="toggleRepApprove('${d.id}',${!!r.approved},'${docId}','${docName.replace(/'/g, "\\'")}')">${r.approved ? 'Deactivate' : 'Approve Soul Code'}</button>
+              <button class="btn-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteRepresentative('${d.id}','admin')">Delete</button>
+            </div>
+          </div>`;
+        });
       }
 
-      repSnap.forEach(d => {
-        const r = d.data();
-        const commText = r.commType === 'percent' ? `${r.commValue}%` : `₹${r.commValue}`;
-        const st = repStats[r.soulCode] || { unpaid: 0, count: 0 };
-        html += `<div style="background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:7px; margin-bottom:6px; font-size:12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>${r.repName} (${r.repPhone})</strong>
-            <span class="badge ${r.approved ? 'badge-approved' : 'badge-pending'}">${r.approved ? 'Active' : 'Pending'}</span>
-          </div>
-          <div style="margin-top:3px;">Soul Code: <b>${r.soulCode}</b> • Comm: <b>${commText}</b> • UPI: <b>${r.repUpiId || 'Not set'}</b></div>
-          <div style="margin-top:2px; color:#1e3a8a;">Unpaid Bookings: <b>${st.count}</b> • Pending Commission: <b>₹${st.unpaid}</b></div>
-          <div class="btn-row" style="margin-top:5px;">
-            <button class="${r.approved ? 'btn-warning' : 'btn-success'}" style="padding:4px 8px; font-size:11px;" onclick="toggleRepApprove('${d.id}',${!!r.approved},'${docId}','${docName.replace(/'/g, "\\'")}')">${r.approved ? 'Deactivate' : 'Approve Soul Code'}</button>
-            <button class="btn-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteRepresentative('${d.id}','admin')">Delete</button>
-          </div>
-        </div>`;
-      });
+      html += `<div style="font-weight:700; font-size:12px; color:#065f46; margin:8px 0 4px;">Clinic Receptionists:</div>`;
+      if (recSnap.empty) {
+        html += '<p style="font-size:12px; color:#64748b;">No receptionist added for this doctor.</p>';
+      } else {
+        recSnap.forEach(d => {
+          const rc = d.data();
+          html += `<div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:7px; margin-bottom:6px; font-size:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>${rc.name} (${rc.phone})</strong>
+              <span class="badge ${rc.approved ? 'badge-approved' : 'badge-pending'}">${rc.approved ? 'Approved' : 'Pending'}</span>
+            </div>
+            <div style="margin-top:3px;">Reception Code: <b>${rc.recCode}</b> • Clinic UPI: <b>${rc.clinicUpiId || 'Not set'}</b></div>
+            <div class="btn-row" style="margin-top:5px;">
+              <button class="${rc.approved ? 'btn-warning' : 'btn-success'}" style="padding:4px 8px; font-size:11px;" onclick="toggleRecApprove('${d.id}',${!!rc.approved},'${docId}','${docName.replace(/'/g, "\\'")}')">${rc.approved ? 'Deactivate' : 'Approve Receptionist'}</button>
+              <button class="btn-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteReceptionist('${d.id}','admin','${docId}','${docName.replace(/'/g, "\\'")}')">Delete</button>
+            </div>
+          </div>`;
+        });
+      }
+
       panel.innerHTML = html;
     };
+
 
     window.verifyDoctorSettlement = async function(docId, docName, isApproved) {
       const msg = isApproved
@@ -1957,7 +2096,264 @@
       if (panel) panel.classList.add('hidden');
       toggleDocRepsPanel(docId, docName);
     };
-    window.logoutUser = async () => { await signOut(auth); location.reload(); };
+        // ================= RECEPTIONIST & REPRESENTATIVE MANAGEMENT =================
+    window.addDoctorReceptionist = async function() {
+      const name = document.getElementById('recName').value.trim();
+      const phone = document.getElementById('recPhone').value.replace(/\D/g, '').slice(-10);
+      const clinicUpiId = document.getElementById('recClinicUpi').value.trim();
+      if (!name || phone.length !== 10 || !clinicUpiId) {
+        return alert('Please enter Receptionist Name, 10-digit Mobile, and your Clinic UPI ID.');
+      }
+      const prefix = name.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 3) || 'REC';
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      const recCode = `${prefix}-${rand}`;
+
+      await addDoc(collection(db, 'receptionists'), {
+        doctorId: currentDoctorId,
+        doctorName: currentUserData.name,
+        clinicName: currentUserData.clinicName || '',
+        name, phone, clinicUpiId, recCode,
+        approved: false,
+        createdAt: new Date().toISOString()
+      });
+
+      document.getElementById('recName').value = '';
+      document.getElementById('recPhone').value = '';
+      document.getElementById('recClinicUpi').value = '';
+      alert(`Receptionist added! Code: ${recCode}. Waiting for Admin Approval.`);
+      loadDoctorReceptionists();
+    };
+
+    window.loadDoctorReceptionists = async function() {
+      const box = document.getElementById('doctorRecList');
+      if (!box) return;
+      const snap = await getDocs(query(collection(db, 'receptionists'), where('doctorId', '==', currentDoctorId)));
+      if (snap.empty) {
+        box.innerHTML = '<p style="font-size:12px; color:#64748b;">No receptionist added yet.</p>';
+        return;
+      }
+      let html = '';
+      snap.forEach(d => {
+        const r = d.data();
+        html += `<div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:8px; margin-bottom:6px; font-size:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>${r.name} (${r.phone})</strong>
+            <span class="badge ${r.approved ? 'badge-approved' : 'badge-pending'}">${r.approved ? 'Active' : 'Pending Admin'}</span>
+          </div>
+          <div style="margin-top:4px;">Reception Code: <b>${r.recCode}</b> • Clinic UPI: <b>${r.clinicUpiId}</b></div>
+          <button class="btn-danger" style="padding:4px 8px; font-size:11px; margin-top:6px;" onclick="deleteReceptionist('${d.id}','doctor')">Remove</button>
+        </div>`;
+      });
+      box.innerHTML = html;
+    };
+
+    window.toggleRecApprove = async function(recId, curr, docId, docName) {
+      await updateDoc(doc(db, 'receptionists', recId), { approved: !curr });
+      const panel = document.getElementById(`docRepsPanel_${docId}`);
+      if (panel) panel.classList.add('hidden');
+      toggleDocRepsPanel(docId, docName);
+    };
+
+    window.deleteReceptionist = async function(recId, by, docId, docName) {
+      if (!confirm('Remove this receptionist?')) return;
+      await deleteDoc(doc(db, 'receptionists', recId));
+      if (by === 'doctor') loadDoctorReceptionists();
+      else {
+        const panel = document.getElementById(`docRepsPanel_${docId}`);
+        if (panel) panel.classList.add('hidden');
+        toggleDocRepsPanel(docId, docName);
+      }
+    };
+
+    // ================= REPRESENTATIVE DASHBOARD =================
+    window.loadRepresentativeDashboard = async function() {
+      const s = currentUserData;
+      const sumBox = document.getElementById('repSummaryCard');
+      const listBox = document.getElementById('repBookingsList');
+      listBox.innerHTML = 'Loading...';
+
+      const q = query(collection(db, 'appointments'), where('soulCode', '==', s.soulCode));
+      const snap = await getDocs(q);
+      let totalEarned = 0, pendingComm = 0, settledComm = 0, totalCount = 0;
+      const rows = [];
+
+      snap.forEach(d => {
+        const b = d.data();
+        totalCount++;
+        const net = Number(b.repNetPayable || (Number(b.repGrossComm || 0) - Number(b.adminFromRep || 0)));
+        if (b.status === 'Completed') {
+          totalEarned += net;
+          if (b.settlementStatus === 'Settled') settledComm += net;
+          else pendingComm += net;
+        }
+        rows.push({ id: d.id, ...b, net });
+      });
+
+      rows.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      sumBox.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:15px; color:#1e3a8a;">Soul Code: ${s.soulCode}</strong>
+          <span class="badge badge-approved">Dr. ${s.doctorName || ''}</span>
+        </div>
+        <div style="margin-top:8px; font-size:13px; display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+          <div style="background:#fff; padding:8px; border-radius:8px;">Total Referrals: <b>${totalCount}</b></div>
+          <div style="background:#fff; padding:8px; border-radius:8px;">Total Earned: <b>₹${totalEarned}</b></div>
+          <div style="background:#fef9c3; padding:8px; border-radius:8px; color:#854d0e;">Pending Payout: <b>₹${pendingComm}</b></div>
+          <div style="background:#dcfce7; padding:8px; border-radius:8px; color:#166534;">Received: <b>₹${settledComm}</b></div>
+        </div>
+      `;
+
+      if (!rows.length) {
+        listBox.innerHTML = '<div class="card">No appointments referred with your Soul Code yet.</div>';
+        return;
+      }
+
+      listBox.innerHTML = rows.map(b => `
+        <div class="card" style="font-size:13px;">
+          <div style="display:flex; justify-content:space-between;">
+            <strong>${b.patientName}</strong>
+            <span class="badge ${b.status === 'Completed' ? 'badge-approved' : 'badge-pending'}">${b.status}</span>
+          </div>
+          <div style="color:#475569; margin-top:3px;">Date: <b>${b.date}</b> • Time: <b>${b.time}</b></div>
+          <div style="margin-top:4px;">Your Net Commission: <b>₹${b.net}</b> • Payout: <b>${b.settlementStatus || 'Unpaid'}</b></div>
+        </div>
+      `).join('');
+    };
+
+    // ================= RECEPTIONIST DASHBOARD (UPI QR + LIVE SLOTS) =================
+    let recDocData = null;
+
+    window.loadReceptionistDashboard = async function() {
+      const s = currentUserData;
+      const upiCard = document.getElementById('recClinicUpiCard');
+      const docSnap = await getDoc(doc(db, 'users', s.doctorId));
+      if (docSnap.exists()) recDocData = { id: docSnap.id, ...docSnap.data() };
+
+      const upiId = s.clinicUpiId || '';
+      const docName = encodeURIComponent(recDocData?.name || s.doctorName || 'Clinic');
+      const fee = recDocData?.fee || '';
+      const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${docName}${fee ? `&am=${fee}` : ''}&cu=INR`;
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(upiUri)}`;
+
+      upiCard.innerHTML = `
+        <div style="font-weight:700; color:#065f46; font-size:15px;">${recDocData?.clinicName || s.clinicName || 'Clinic'} — Dr. ${recDocData?.name || s.doctorName}</div>
+        <div style="font-size:12px; color:#475569; margin:4px 0 8px;">Consultation Fee: <b>₹${fee || 'N/A'}</b> • Clinic UPI: <b>${upiId}</b></div>
+        ${upiId ? `<img src="${qrUrl}" alt="Clinic UPI QR" style="width:170px; height:170px; border:2px solid #86efac; border-radius:10px; padding:4px; background:#fff;" />
+        <div style="font-size:11px; color:#15803d; margin-top:4px;">Scan with any UPI App to pay directly to Clinic</div>` : ''}
+      `;
+
+      renderReceptionSlotGrid();
+      loadReceptionBookings();
+    };
+
+    window.renderReceptionSlotGrid = async function() {
+      const grid = document.getElementById('recSlotGrid');
+      const dateStr = document.getElementById('recBookingDate').value;
+      if (!grid || !dateStr || !recDocData) return;
+      grid.innerHTML = '<span style="font-size:12px; color:#64748b;">Loading slots...</span>';
+
+      const bSnap = await getDocs(query(collection(db, 'appointments'), where('doctorId', '==', recDocData.id), where('date', '==', dateStr)));
+      const bookedTimes = new Set();
+      bSnap.forEach(d => {
+        const b = d.data();
+        if (b.status !== 'Cancelled') bookedTimes.add(b.time);
+      });
+
+      const closedSlots = (recDocData.unavailableSlots && recDocData.unavailableSlots[dateStr]) || [];
+      const slots = generateTimeSlots(recDocData.startTime || '9:00 AM', recDocData.endTime || '8:00 PM');
+
+      grid.innerHTML = slots.map(t => {
+        const isTaken = bookedTimes.has(t) || closedSlots.includes(t);
+        return `<button type="button" class="slot-btn ${isTaken ? 'slot-booked' : 'slot-available'}" ${isTaken ? 'disabled' : `onclick="selectReceptionSlot('${t}')"`}>${t}</button>`;
+      }).join('');
+    };
+
+    window.selectReceptionSlot = function(timeStr) {
+      document.getElementById('recSelectedTime').value = timeStr;
+      document.getElementById('recSelectedTimeBadge').innerText = `Selected Slot: ${timeStr}`;
+    };
+
+    window.bookReceptionAppointment = async function() {
+      const date = document.getElementById('recBookingDate').value;
+      const time = document.getElementById('recSelectedTime').value;
+      const patientName = document.getElementById('recPatientName').value.trim();
+      const patientPhone = document.getElementById('recPatientPhone').value.replace(/\D/g, '').slice(-10);
+      const age = document.getElementById('recPatientAge').value.trim();
+      const gender = document.getElementById('recPatientGender').value;
+      const problem = document.getElementById('recPatientProblem').value.trim();
+
+      if (!date || !time) return alert('Please select a date and an available 15-min time slot.');
+      if (!patientName || patientPhone.length !== 10) return alert('Please enter Patient Name and 10-digit Mobile Number.');
+
+      // Double-booking check before saving
+      const dupSnap = await getDocs(query(
+        collection(db, 'appointments'),
+        where('doctorId', '==', recDocData.id),
+        where('date', '==', date),
+        where('time', '==', time)
+      ));
+      let conflict = false;
+      dupSnap.forEach(d => { if (d.data().status !== 'Cancelled') conflict = true; });
+      if (conflict) {
+        alert('This slot was just booked! Please select another slot.');
+        renderReceptionSlotGrid();
+        return;
+      }
+
+      const token = Math.random().toString(36).substring(2, 8).toUpperCase();
+      await addDoc(collection(db, 'appointments'), {
+        doctorId: recDocData.id,
+        doctorName: recDocData.name,
+        clinicName: recDocData.clinicName || '',
+        patientId: `walkin_${patientPhone}`,
+        patientName, patientPhone, age, gender, problem,
+        date, time, token,
+        fee: Number(recDocData.fee || 0),
+        status: 'Booked',
+        bookingSource: 'reception',
+        bookedByReceptionist: currentUserData.name,
+        soulCode: '',
+        repGrossComm: 0, repNetPayable: 0, adminTotalCut: 0,
+        createdAt: new Date().toISOString()
+      });
+
+      document.getElementById('recSelectedTime').value = '';
+      document.getElementById('recSelectedTimeBadge').innerText = 'Select a 15-min slot above';
+      document.getElementById('recPatientName').value = '';
+      document.getElementById('recPatientPhone').value = '';
+      document.getElementById('recPatientAge').value = '';
+      document.getElementById('recPatientProblem').value = '';
+      alert(`Appointment Confirmed! Token: #${token}`);
+      renderReceptionSlotGrid();
+      loadReceptionBookings();
+    };
+
+    window.loadReceptionBookings = async function() {
+      const box = document.getElementById('recBookingsList');
+      const dateStr = document.getElementById('recBookingDate').value;
+      if (!box || !recDocData) return;
+      const snap = await getDocs(query(collection(db, 'appointments'), where('doctorId', '==', recDocData.id), where('date', '==', dateStr)));
+      if (snap.empty) {
+        box.innerHTML = '<div class="card">No appointments for this date.</div>';
+        return;
+      }
+      const rows = [];
+      snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
+      rows.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+
+      box.innerHTML = rows.map(b => `
+        <div class="card" style="font-size:13px;">
+          <div style="display:flex; justify-content:space-between;">
+            <strong>${b.patientName} (${b.patientPhone})</strong>
+            <span class="badge ${b.status === 'Completed' ? 'badge-approved' : 'badge-pending'}">${b.status}</span>
+          </div>
+          <div style="margin-top:3px;">Time: <b>${b.time}</b> • Token: <b>#${b.token || ''}</b> • Source: <b>${b.bookingSource === 'reception' ? 'Reception/Walk-in' : 'Online'}</b></div>
+        </div>
+      `).join('');
+    };
+
+        window.logoutUser = async () => { localStorage.removeItem('mc_staff_session'); await signOut(auth); location.reload(); };
   </script>
 </body>
 </html>
