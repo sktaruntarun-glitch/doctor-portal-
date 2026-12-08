@@ -1685,22 +1685,41 @@
       }
     };
 
-    window.loadAdminBookings = async function() {
+        window.loadAdminBookings = async function() {
       const bBox = document.getElementById('adminBookingsList');
       const revBox = document.getElementById('adminRevenueBox');
       const adminFilterEl = document.getElementById('adminBookingFilterDate');
       const adminFilterDate = adminFilterEl ? adminFilterEl.value.trim() : '';
       bBox.innerHTML = 'Loading...';
       try {
-        const dSnap = await getDocs(query(collection(db, 'users'), where('role', '==', 'doctor')));
-        const docPhones = {};
-        dSnap.forEach(d => { docPhones[d.id] = d.data().phone || ''; });
+        const [dSnap, bSnap, rSnap] = await Promise.all([
+          getDocs(query(collection(db, 'users'), where('role', '==', 'doctor'))),
+          getDocs(collection(db, 'appointments')),
+          getDocs(collection(db, 'representatives'))
+        ]);
 
-        const bSnap = await getDocs(collection(db, 'appointments'));
+        const docPhones = {};
+        const docNames = {};
+        dSnap.forEach(d => {
+          docPhones[d.id] = d.data().phone || '';
+          docNames[d.id] = d.data().name || 'Doctor';
+        });
+
+        let pendingRepApprovals = 0;
+        const pendingRepDocs = new Set();
+        rSnap.forEach(r => {
+          const rd = r.data();
+          if (!rd.approved) {
+            pendingRepApprovals++;
+            if (rd.doctorId) pendingRepDocs.add(docNames[rd.doctorId] || 'Doctor');
+          }
+        });
+
         let allList = [];
         let totalVerifiedCount = 0;
         let totalEarnings = 0;
         let pendingVerifyCount = 0;
+        const pendingUtrDocs = new Set();
 
         bSnap.forEach(b => {
           const item = { id: b.id, ...b.data() };
@@ -1708,21 +1727,30 @@
           if (item.status === 'Booked' || item.status === 'Completed') {
             totalVerifiedCount++;
             totalEarnings += Number(item.bookingFee || 0);
-                        if (item.status === 'Completed' && item.soulCode) {
+            if (item.status === 'Completed' && item.soulCode) {
               totalEarnings += Number(item.adminFromDoc || 0) + Number(item.adminFromRep || 0);
+              if (item.settlementStatus === 'PendingAdmin') {
+                pendingUtrDocs.add(item.doctorName || docNames[item.doctorId] || 'Doctor');
+              }
             }
-
           } else if (item.status === 'Pending Verification') {
             pendingVerifyCount++;
           }
         });
 
         if (revBox) {
+          const utrDocList = [...pendingUtrDocs].join(', ');
+          const repDocList = [...pendingRepDocs].join(', ');
           revBox.innerHTML = `<h3 style="margin:0 0 6px; color:#1e3a8a;">Admin Commission & Booking Summary</h3>
             <p style="font-size:13px; color:#1e293b;">Verified Bookings: <strong>${totalVerifiedCount}</strong> • Total Booking Fee Earned: <strong style="color:#15803d;">₹${totalEarnings}</strong></p>
-            <p style="font-size:12px; color:#b45309;">Pending UPI Verification: <strong>${pendingVerifyCount}</strong></p>`;
+            <p style="font-size:12px; color:#b45309;">Pending Patient UPI Verification: <strong>${pendingVerifyCount}</strong></p>
+            ${(pendingUtrDocs.size > 0 || pendingRepApprovals > 0) ? `
+              <div style="margin-top:8px; padding:8px 10px; background:#fef2f2; border:1px solid #f87171; border-radius:6px; font-size:12px; color:#991b1b;">
+                ${pendingUtrDocs.size > 0 ? `<div>⏳ <b>Settlement UTR Pending (${pendingUtrDocs.size} Doctor):</b> ${utrDocList}</div>` : ''}
+                ${pendingRepApprovals > 0 ? `<div>👤 <b>New Rep Approval Pending (${pendingRepApprovals}):</b> ${repDocList}</div>` : ''}
+              </div>
+            ` : `<p style="font-size:11px; color:#15803d; margin-top:4px;">✓ No pending Doctor UTRs or Rep approvals</p>`}`;
         }
-
         let bList = adminFilterDate ? allList.filter(bk => (bk.date || '').trim() === adminFilterDate) : allList;
         bList.sort((a, b) => getSlotTimestamp(b.date, b.timeSlot).localeCompare(getSlotTimestamp(a.date, a.timeSlot)));
 
