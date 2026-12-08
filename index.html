@@ -823,7 +823,7 @@
         }
       });
 
-            QuotaEl.innerHTML = `Approved Limit: <strong>${snap.size} / ${maxLimit}</strong> • Platform Service Fee: <strong>${docCut}%</strong> (Doctor) / <strong>${repCut}%</strong> (Rep)`;
+            quotaEl.innerHTML = `Approved Limit: <strong>${snap.size} / ${maxLimit}</strong> • Platform Service Fee: <strong>${docCut}%</strong> (Doctor) / <strong>${repCut}%</strong> (Rep)`;
       document.getElementById('docAddRepForm').classList.toggle('hidden', snap.size >= maxLimit);
 
       let adminUpi = '';
@@ -1768,7 +1768,7 @@
         const setSnap = await getDocs(collection(db, 'platform_settings'));
         setSnap.forEach(s => { if (s.data().adminUpiId) currentAdminUpi = s.data().adminUpiId; });
 
-        if (revBox) {
+         {
           const utrDocList = [...pendingUtrDocs].join(', ');
           const repDocList = [...pendingRepDocs].join(', ');
                    revBox.innerHTML = `<h3 style="margin:0 0 6px; color:#1e3a8a;">Admin Commission & Booking Summary</h3>
