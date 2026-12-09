@@ -200,59 +200,92 @@
             <button class="btn-danger" style="padding:12px;" onclick="toggleEditProfile()">Cancel</button>
           </div>
         </div>
-                     <div id="doctorSoulSection" class="card hidden" style="border-color:#93c5fd; background:#f8fafc;">
-          <h3 style="color:#1e3a8a;">My Representatives (Soul Code Network)</h3>
-          <p id="docSoulQuotaInfo" style="font-size:12px; color:#475569; margin-bottom:8px;"></p>
-          <button type="button" id="toggleRepFormBtn" class="btn-primary" style="padding:9px; font-size:13px; margin-bottom:10px;" onclick="toggleRepForm()">+ Add New Representative</button>
-          <div id="docAddRepForm" style="display:none; background:#fff; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
-            <input type="text" id="repName" placeholder="Representative Full Name" />
-            <input type="tel" id="repPhone" placeholder="Representative Mobile (10 digits)" maxlength="10" />
-            <input type="email" id="repEmail" placeholder="Representative Email ID" />
-
-            <div style="display:flex; gap:6px;">
-              <select id="repCommType" style="flex:1;">
-                <option value="flat">Fixed ₹ per Patient</option>
-                <option value="percent">% of Doctor Fee</option>
-              </select>
-              <input type="number" id="repCommValue" placeholder="Amount (₹) or %" min="1" style="flex:1;" />
-            </div>
-            <input type="text" id="repUpiId" placeholder="Representative UPI ID (Optional, e.g. name@okicici)" style="margin-bottom:8px;" />
-            <div style="display:flex; gap:6px;">
-              <button class="btn-primary" style="flex:1; padding:9px; font-size:13px; margin:0;" onclick="addDoctorRepresentative()">+ Add Representative (For Admin Approval)</button>
-              <button type="button" class="btn-danger" style="padding:9px 12px; font-size:13px; margin:0;" onclick="toggleRepForm(false)">Cancel</button>
-            </div>
-          </div>
-          <div id="doctorRepsList"></div>
+               <div id="docMainTabs" style="display:flex; gap:6px; margin:10px 0; background:#e2e8f0; padding:4px; border-radius:10px;">
+          <button type="button" id="docTabBtn_appt" onclick="switchDoctorTab('appt')" style="flex:1; margin:0; padding:8px 4px; font-size:12px; font-weight:700; border:none; border-radius:8px; background:#1d4ed8; color:#fff; cursor:pointer;">Appointments</button>
+          <button type="button" id="docTabBtn_reps" onclick="switchDoctorTab('reps')" style="flex:1; margin:0; padding:8px 4px; font-size:12px; font-weight:700; border:none; border-radius:8px; background:transparent; color:#334155; cursor:pointer;">Representatives</button>
+          <button type="button" id="docTabBtn_rec" onclick="switchDoctorTab('rec')" style="flex:1; margin:0; padding:8px 4px; font-size:12px; font-weight:700; border:none; border-radius:8px; background:transparent; color:#334155; cursor:pointer;">Receptionist</button>
         </div>
 
-        <div id="doctorReceptionSection" class="card" style="border-color:#a7f3d0; background:#f0fdf4;">
-          <h3 style="color:#065f46;">My Clinic Receptionist (Phone & Walk-in Bookings)</h3>
-          <p id="docRecHelperText" style="font-size:12px; color:#475569; margin-bottom:8px;">Add your clinic receptionist with your Clinic UPI ID. Once Admin approves, they can manage phone bookings & show your UPI QR.</p>
-          <div id="docAddRecForm" style="background:#fff; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
-            <input type="text" id="recName" placeholder="Receptionist Full Name" />
-            <input type="tel" id="recPhone" placeholder="Receptionist Mobile (10 digits)" maxlength="10" />
-            <input type="email" id="recEmail" placeholder="Receptionist Email ID" />
-            <input type="text" id="recClinicUpi" placeholder="Doctor Clinic UPI ID for QR (e.g. clinic@okicici)" style="margin-bottom:8px;" />
-            <button class="btn-success" style="padding:9px; font-size:13px;" onclick="addDoctorReceptionist()">+ Add Receptionist (For Admin Approval)</button>
+        <div id="docTabPane_reps" style="display:none;">
+          <div id="doctorSoulSection" class="card hidden" style="border-color:#93c5fd; background:#f8fafc;">
+            <h3 style="color:#1e3a8a;">My Representatives (Soul Code Network)</h3>
+            <p id="docSoulQuotaInfo" style="font-size:12px; color:#475569; margin-bottom:8px;"></p>
+            <button type="button" id="toggleRepFormBtn" class="btn-primary" style="padding:9px; font-size:13px; margin-bottom:10px;" onclick="toggleRepForm()">+ Add New Representative</button>
+            <div id="docAddRepForm" style="display:none; background:#fff; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
+              <input type="text" id="repName" placeholder="Representative Full Name" />
+              <input type="tel" id="repPhone" placeholder="Representative Mobile (10 digits)" maxlength="10" />
+              <input type="email" id="repEmail" placeholder="Representative Email ID" />
+
+              <div style="display:flex; gap:6px;">
+                <select id="repCommType" style="flex:1;">
+                  <option value="flat">Fixed ₹ per Patient</option>
+                  <option value="percent">% of Doctor Fee</option>
+                </select>
+                <input type="number" id="repCommValue" placeholder="Amount (₹) or %" min="1" style="flex:1;" />
+              </div>
+              <input type="text" id="repUpiId" placeholder="Representative UPI ID (Optional, e.g. name@okicici)" style="margin-bottom:8px;" />
+              <div style="display:flex; gap:6px;">
+                <button class="btn-primary" style="flex:1; padding:9px; font-size:13px; margin:0;" onclick="addDoctorRepresentative()">+ Add Representative (For Admin Approval)</button>
+                <button type="button" class="btn-danger" style="padding:9px 12px; font-size:13px; margin:0;" onclick="toggleRepForm(false)">Cancel</button>
+              </div>
+            </div>
+
+            <div style="background:#fff; padding:8px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
+              <input type="text" id="docRepSearchInput" placeholder="Search Name, Mobile, or Soul Code..." oninput="filterDoctorRepsUI()" style="margin-bottom:6px; font-size:13px;" />
+              <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:#1e3a8a; cursor:pointer;">
+                <input type="checkbox" id="docRepUnpaidOnly" onchange="filterDoctorRepsUI()" style="width:auto; margin:0;" />
+                Show Pending Payout Only (Payable &gt; ₹0)
+              </label>
+            </div>
+
+            <div id="doctorRepsList"></div>
           </div>
-          <div id="doctorRecList"></div>
         </div>
-        <div class="card">
-          <h3>Clinic Time Slot Control (15-Min)</h3>
-          <input type="date" id="docManageDate" onchange="renderDoctorSlotGrid()" />
-          <div class="btn-row">
-            <button class="btn-danger" onclick="bulkToggleSlots(currentDoctorId, 'docManageDate', true)">Close Full Day</button>
-            <button class="btn-success" onclick="bulkToggleSlots(currentDoctorId, 'docManageDate', false)">Open All Slots</button>
+
+        <div id="docTabPane_rec" style="display:none;">
+          <div id="doctorReceptionSection" class="card" style="border-color:#a7f3d0; background:#f0fdf4;">
+            <h3 style="color:#065f46;">My Clinic Receptionist (Phone & Walk-in Bookings)</h3>
+            <p id="docRecHelperText" style="font-size:12px; color:#475569; margin-bottom:8px;">Add your clinic receptionist with your Clinic UPI ID. Once Admin approves, they can manage phone bookings & show your UPI QR.</p>
+            <div id="docAddRecForm" style="background:#fff; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
+              <input type="text" id="recName" placeholder="Receptionist Full Name" />
+              <input type="tel" id="recPhone" placeholder="Receptionist Mobile (10 digits)" maxlength="10" />
+              <input type="email" id="recEmail" placeholder="Receptionist Email ID" />
+              <input type="text" id="recClinicUpi" placeholder="Doctor Clinic UPI ID for QR (e.g. clinic@okicici)" style="margin-bottom:8px;" />
+              <button class="btn-success" style="padding:9px; font-size:13px;" onclick="addDoctorReceptionist()">+ Add Receptionist (For Admin Approval)</button>
+            </div>
+            <div id="doctorRecList"></div>
           </div>
-          <div id="doctorSlotGrid" class="slot-grid"></div>
         </div>
-        <h3>Patient Appointments</h3>
-        <div class="search-bar">
-          <input type="date" id="docBookingFilterDate" oninput="loadDoctorBookings()" onchange="loadDoctorBookings()" />
-          <button class="btn-primary" style="width:auto; margin:0; padding:8px 12px; font-size:12px;" onclick="loadDoctorBookings()">Filter</button>
-          <button class="btn-warning" style="white-space:nowrap;" onclick="document.getElementById('docBookingFilterDate').value=''; loadDoctorBookings();">All Dates</button>
+
+        <div id="docTabPane_appt">
+          <div class="card">
+            <h3>Clinic Time Slot Control (15-Min)</h3>
+            <input type="date" id="docManageDate" onchange="renderDoctorSlotGrid()" />
+            <div class="btn-row">
+              <button class="btn-danger" onclick="bulkToggleSlots(currentDoctorId, 'docManageDate', true)">Close Full Day</button>
+              <button class="btn-success" onclick="bulkToggleSlots(currentDoctorId, 'docManageDate', false)">Open All Slots</button>
+            </div>
+            <div id="doctorSlotGrid" class="slot-grid"></div>
+          </div>
+
+          <h3>Patient Appointments</h3>
+          <div class="search-bar">
+            <input type="date" id="docBookingFilterDate" oninput="loadDoctorBookings()" onchange="loadDoctorBookings()" />
+            <button class="btn-primary" style="width:auto; margin:0; padding:8px 12px; font-size:12px;" onclick="loadDoctorBookings()">Filter</button>
+            <button class="btn-warning" style="white-space:nowrap;" onclick="document.getElementById('docBookingFilterDate').value=''; loadDoctorBookings();">All Dates</button>
+          </div>
+          <div style="display:flex; gap:6px; margin-bottom:8px;">
+            <input type="text" id="docPatientSearchInput" placeholder="Search Patient Name, Mobile, or Token #..." oninput="filterDoctorBookingsUI()" style="flex:1; margin:0; font-size:13px;" />
+            <select id="docBookingStatusFilter" onchange="filterDoctorBookingsUI()" style="width:auto; margin:0; font-size:12px; font-weight:600;">
+              <option value="ALL">All Status</option>
+              <option value="BOOKED">Booked</option>
+              <option value="COMPLETED">Completed</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
+          </div>
+          <div id="doctorBookings">Loading...</div>
         </div>
-        <div id="doctorBookings">Loading...</div>
+
       </div>
       <div id="representativeDashboard" class="hidden">
         <div id="repSummaryCard" class="card" style="background:#eff6ff; border-color:#93c5fd;"></div>
@@ -2445,6 +2478,55 @@
           toggleRepForm(false);
         }).observe(repList, { childList: true });
       }
+    })();
+    window.switchDoctorTab = function(tabKey) {
+      ['appt', 'reps', 'rec'].forEach(k => {
+        const pane = document.getElementById(`docTabPane_${k}`);
+        const btn = document.getElementById(`docTabBtn_${k}`);
+        if (pane) pane.style.display = k === tabKey ? 'block' : 'none';
+        if (btn) {
+          btn.style.background = k === tabKey ? '#1d4ed8' : 'transparent';
+          btn.style.color = k === tabKey ? '#fff' : '#334155';
+        }
+      });
+    };
+
+    window.filterDoctorRepsUI = function() {
+      const list = document.getElementById('doctorRepsList');
+      if (!list) return;
+      const q = (document.getElementById('docRepSearchInput')?.value || '').trim().toLowerCase();
+      const unpaidOnly = !!document.getElementById('docRepUnpaidOnly')?.checked;
+
+      Array.from(list.children).forEach(card => {
+        const txt = card.innerText.toLowerCase();
+        const matchQuery = !q || txt.includes(q);
+        const isUnpaid = /payable:\s*₹\s*[1-9]/i.test(card.innerText);
+        card.style.display = (matchQuery && (!unpaidOnly || isUnpaid)) ? '' : 'none';
+      });
+    };
+
+    window.filterDoctorBookingsUI = function() {
+      const box = document.getElementById('doctorBookings');
+      if (!box) return;
+      const q = (document.getElementById('docPatientSearchInput')?.value || '').trim().toLowerCase();
+      const st = document.getElementById('docBookingStatusFilter')?.value || 'ALL';
+
+      Array.from(box.children).forEach(card => {
+        const txt = card.innerText.toLowerCase();
+        const matchQuery = !q || txt.includes(q);
+        let matchStatus = true;
+        if (st === 'BOOKED') matchStatus = /\bbooked\b/i.test(card.innerText);
+        else if (st === 'COMPLETED') matchStatus = /\bcompleted\b/i.test(card.innerText);
+        else if (st === 'CANCELLED') matchStatus = /\bcancelled\b/i.test(card.innerText);
+        card.style.display = (matchQuery && matchStatus) ? '' : 'none';
+      });
+    };
+
+    (function observeDoctorListsForFilters() {
+      const repList = document.getElementById('doctorRepsList');
+      const bkBox = document.getElementById('doctorBookings');
+      if (repList) new MutationObserver(() => filterDoctorRepsUI()).observe(repList, { childList: true });
+      if (bkBox) new MutationObserver(() => filterDoctorBookingsUI()).observe(bkBox, { childList: true });
     })();
 
   </script>
