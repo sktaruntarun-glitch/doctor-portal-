@@ -2600,14 +2600,21 @@
         card.insertAdjacentHTML('beforeend', alertHtml);
       }).observe(card, { childList: true });
     })();
-    (function enableRepEmailLogin() {
+      (function enableRepEmailLogin() {
       const loginBtn = Array.from(document.querySelectorAll('button')).find(
-        b => b.textContent.trim().toLowerCase() === 'login' && b.closest('#authSection, #loginForm, .card, body')
+        b => b.textContent.trim().toLowerCase() === 'login'
       );
       if (!loginBtn) return;
 
+      let bypassRepCheck = false;
+
       loginBtn.addEventListener('click', async function(e) {
-        const authBox = loginBtn.closest('div') || document;
+        if (bypassRepCheck) {
+          bypassRepCheck = false;
+          return;
+        }
+
+        const authBox = loginBtn.closest('#authSection, .card, form, div') || document;
         const emailInput = authBox.querySelector('input[type="email"]');
         const passInput = authBox.querySelector('input[type="password"]');
         const emailVal = (emailInput?.value || '').trim().toLowerCase();
@@ -2615,8 +2622,12 @@
 
         if (!emailVal || !passVal) return;
 
+        // Pehle normal Firebase login ko turant rokein
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
         try {
-          const repSnap = await getDocs(query(collection(db, 'representatives')));
+          const repSnap = await getDocs(collection(db, 'representatives'));
           const matchedDoc = repSnap.docs.find(d => {
             const r = d.data();
             const rEmail = (r.repEmail || r.email || '').trim().toLowerCase();
@@ -2625,34 +2636,37 @@
             return rEmail === emailVal && (passVal.toUpperCase() === rCode || passVal === rPhone);
           });
 
-          if (!matchedDoc) return; // Agar Rep nahi hai toh normal Doctor/Patient login chalne dein
+          if (matchedDoc) {
+            const repData = { id: matchedDoc.id, ...matchedDoc.data() };
+            if (!repData.approved) {
+              alert('Aapka Representative account abhi Admin approval ke liye pending hai.');
+              return;
+            }
 
-          e.preventDefault();
-          e.stopImmediatePropagation();
+            window.currentUserData = { role: 'representative', name: repData.repName, ...repData };
+            localStorage.setItem('mc_staff_session', JSON.stringify(window.currentUserData));
 
-          const repData = { id: matchedDoc.id, ...matchedDoc.data() };
-          if (!repData.approved) {
-            alert('Aapka Representative account abhi Admin approval ke liye pending hai.');
+            document.querySelectorAll('#authSection, #doctorDashboard, #patientDashboard, #receptionistDashboard, #adminDashboard').forEach(el => el.classList.add('hidden'));
+            const repDash = document.getElementById('representativeDashboard');
+            if (repDash) repDash.classList.remove('hidden');
+
+            if (typeof loadRepresentativeDashboard === 'function') {
+              loadRepresentativeDashboard(repData);
+            } else {
+              location.reload();
+            }
             return;
           }
-
-          window.currentUserData = { role: 'representative', name: repData.repName, ...repData };
-          localStorage.setItem('mc_staff_session', JSON.stringify(window.currentUserData));
-
-          document.querySelectorAll('#authSection, #doctorDashboard, #patientDashboard, #receptionistDashboard, #adminDashboard').forEach(el => el.classList.add('hidden'));
-          const repDash = document.getElementById('representativeDashboard');
-          if (repDash) repDash.classList.remove('hidden');
-
-          if (typeof loadRepresentativeDashboard === 'function') {
-            loadRepresentativeDashboard(repData);
-          } else {
-            location.reload();
-          }
         } catch (err) {
-          console.error('Rep email login check error:', err);
+          console.error('Rep login check error:', err);
         }
+
+        // Agar Representative nahi hai (Doctor/Patient/Admin hai), toh normal Firebase login chalayein
+        bypassRepCheck = true;
+        loginBtn.click();
       }, true);
     })();
+
 
   </script>
 </body>
