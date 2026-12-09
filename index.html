@@ -2096,6 +2096,50 @@
     };
         // ================= RECEPTIONIST & REPRESENTATIVE MANAGEMENT =================
     
+    window.addDoctorReceptionist = async function() {
+      try {
+        const name = document.getElementById('recName').value.trim();
+        const phone = document.getElementById('recPhone').value.replace(/\D/g, '').slice(-10);
+        const email = document.getElementById('recEmail').value.trim().toLowerCase();
+        const clinicUpiId = document.getElementById('recClinicUpi').value.trim();
+
+        if (!name || phone.length !== 10 || !email || !clinicUpiId) {
+          return alert('Please enter Receptionist Name, 10-digit Mobile, Email ID, and Clinic UPI ID.');
+        }
+
+        const docUid = window.currentDoctorId || currentUserData?.uid;
+        if (!docUid) {
+          return alert('Doctor session not loaded properly. Please refresh the page.');
+        }
+
+        const prefix = name.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 3) || 'REC';
+        const rand = Math.floor(1000 + Math.random() * 9000);
+        const recCode = `${prefix}-${rand}`;
+
+        await addDoc(collection(db, 'receptionists'), {
+          doctorId: docUid,
+          doctorName: currentUserData?.name || '',
+          clinicName: currentUserData?.clinicName || '',
+          name,
+          phone,
+          email,
+          clinicUpiId,
+          recCode,
+          approved: false,
+          createdAt: new Date().toISOString()
+        });
+
+        document.getElementById('recName').value = '';
+        document.getElementById('recPhone').value = '';
+        document.getElementById('recEmail').value = '';
+        document.getElementById('recClinicUpi').value = '';
+        alert(`Receptionist added! Code: ${recCode}. Waiting for Admin Approval.`);
+        if (typeof loadDoctorReceptionists === 'function') loadDoctorReceptionists();
+      } catch (err) {
+        alert('Error adding receptionist: ' + err.message);
+      }
+    };
+
 
     window.loadDoctorReceptionists = async function() {
       const box = document.getElementById('doctorRecList');
