@@ -1044,7 +1044,14 @@
           <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">
             ${repUpiLink ? `<a href="${repUpiLink}" style="background:#059669; color:#fff; text-decoration:none; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:600; display:inline-block;">1-Click Pay Rep ₹${repUnpaid} via UPI</a>` : ''}
             <button class="btn-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteRepresentative('${d.id}','doctor')">Remove</button>
+                      ${repUnpaid > 0 ? `<button type="button" class="btn-primary" style="padding:4px 8px; font-size:11px; margin:0;" onclick="document.getElementById('repPayBox_${r.soulCode}').classList.toggle('hidden')">Submit UTR</button>` : ''}
           </div>
+          ${repUnpaid > 0 ? `
+          <div id="repPayBox_${r.soulCode}" class="hidden" style="margin-top:6px; padding:6px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px;">
+            <input type="text" id="repUtrInput_${r.soulCode}" placeholder="Enter 12-digit UPI UTR No. for ₹${repUnpaid}" style="margin-bottom:5px; font-size:11px; padding:6px;" />
+            <button type="button" class="btn-success" style="padding:5px 10px; font-size:11px; margin:0;" onclick="sendRepPayoutUtr('${r.soulCode}', '${r.repName}', ${repUnpaid})">Send for Rep Confirmation</button>
+          </div>` : ''}
+
         </div>`;
       });
       listEl.innerHTML = summaryHtml + repsHtml;
@@ -2527,6 +2534,71 @@
       const bkBox = document.getElementById('doctorBookings');
       if (repList) new MutationObserver(() => filterDoctorRepsUI()).observe(repList, { childList: true });
       if (bkBox) new MutationObserver(() => filterDoctorBookingsUI()).observe(bkBox, { childList: true });
+    })();
+    window.sendRepPayoutUtr = async function(soulCode, repName, amount) {
+      const utr = (document.getElementById(`repUtrInput_${soulCode}`)?.value || '').trim();
+      if (utr.length < 6) return alert('Please enter a valid UPI UTR / Transaction ID.');
+
+      await addDoc(collection(db, 'rep_payouts'), {
+        doctorId: currentDoctorId,
+        doctorName: currentUserData?.name || 'Doctor',
+        soulCode,
+        repName,
+        amount: Number(amount),
+        utr,
+        status: 'PendingRepConfirm',
+        createdAt: new Date().toISOString()
+      });
+
+      alert(`UTR (${utr}) submitted! ${repName} will now confirm receipt on their dashboard.`);
+      document.getElementById(`repPayBox_${soulCode}`)?.classList.add('hidden');
+    };
+
+    window.confirmRepPayoutReceived = async function(payoutId, soulCode) {
+      if (!confirm('Kya aapko bank/UPI mein yeh payment mil gaya hai?')) return;
+      await updateDoc(doc(db, 'rep_payouts', payoutId), {
+        status: 'Verified',
+        verifiedAt: new Date().toISOString()
+      });
+
+      const snap = await getDocs(query(collection(db, 'appointments'), where('soulCode', '==', soulCode)));
+      for (const d of snap.docs) {
+        if (d.data().status === 'Completed' && d.data().settlementStatus !== 'Settled') {
+          await updateDoc(doc(db, 'appointments', d.id), {
+            settlementStatus: 'Settled',
+            settledAt: new Date().toISOString()
+          });
+        }
+      }
+      alert('Payment Verified! Status updated to Settled.');
+      location.reload();
+    };
+
+    (function observeRepPayouts() {
+      const card = document.getElementById('repSummaryCard');
+      if (!card) return;
+      let loaded = false;
+      new MutationObserver(async () => {
+        if (loaded || !currentUserData?.soulCode) return;
+        loaded = true;
+        const pSnap = await getDocs(query(
+          collection(db, 'rep_payouts'),
+          where('soulCode', '==', currentUserData.soulCode),
+          where('status', '==', 'PendingRepConfirm')
+        ));
+        if (pSnap.empty) return;
+        let alertHtml = '';
+        pSnap.forEach(d => {
+          const p = d.data();
+          alertHtml += `
+            <div style="background:#fefce8; border:1px solid #facc15; border-radius:8px; padding:10px; margin-top:8px; font-size:12px; text-align:left;">
+              <strong style="color:#854d0e;">Payment Sent by Dr. ${p.doctorName}</strong>
+              <div style="margin:4px 0;">Amount: <b>₹${p.amount}</b> • UTR: <b>${p.utr}</b></div>
+              <button type="button" class="btn-success" style="padding:6px 12px; font-size:12px; margin-top:4px;" onclick="confirmRepPayoutReceived('${d.id}', '${p.soulCode}')">Yes, Payment Received ✓</button>
+            </div>`;
+        });
+        card.insertAdjacentHTML('beforeend', alertHtml);
+      }).observe(card, { childList: true });
     })();
 
   </script>
