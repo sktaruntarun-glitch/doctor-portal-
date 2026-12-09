@@ -66,13 +66,10 @@
       </div>
                <div id="roleDiv">
         <label>Account Type:</label>
-             <select id="roleSelect" onchange="toggleRoleFields()">
-       <option value="patient">Patient (Mobile Number Only)</option>
-       <option value="doctor" selected>Doctor</option>
-       <option value="representative">Representative (Mobile + Soul Code)</option>
-       <option value="receptionist">Receptionist (Mobile + Reception Code)</option>
-     </select>
-
+                    <select id="roleSelect" onchange="toggleRoleFields()">
+          <option value="patient">Patient (Mobile Number Only)</option>
+          <option value="doctor" selected>Doctor</option>
+        </select>
       </div>
       <div id="namePhoneDiv">
         <input type="text" id="fullName" placeholder="Full Name" />
@@ -80,7 +77,7 @@
       </div>
       <div id="emailPassDiv">
         <input type="email" id="email" placeholder="Email Address" />
-        <input type="password" id="password" placeholder="Password (6+ characters)" />
+                <input type="password" id="password" placeholder="Password (or Staff Code)" />
         <div id="forgotWrap" class="hidden" style="text-align:right; margin:-4px 0 10px;">
           <a href="javascript:void(0)" onclick="forgotPassword()" style="font-size:12px; color:#1d63dc; font-weight:600; text-decoration:none;">Forgot Password?</a>
         </div>
@@ -105,10 +102,6 @@
 
         <input type="number" id="fee" placeholder="Consultation Fee (₹)" />
       </div>
-            <div id="staffCodeDiv" class="hidden">
-        <input type="text" id="staffCode" placeholder="Enter Soul Code (e.g. ATH-1911) or Reception Code" style="text-transform:uppercase;" />
-      </div>
-
       <button id="submitBtn" class="btn-primary" onclick="handleAuth()">Register</button>
       <div id="messageBox" class="error-msg"></div>
     </div>
@@ -213,6 +206,8 @@
           <div id="docAddRepForm" style="background:#fff; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
             <input type="text" id="repName" placeholder="Representative Full Name" />
             <input type="tel" id="repPhone" placeholder="Representative Mobile (10 digits)" maxlength="10" />
+            <input type="email" id="repEmail" placeholder="Representative Email ID" />
+
             <div style="display:flex; gap:6px;">
               <select id="repCommType" style="flex:1;">
                 <option value="flat">Fixed ₹ per Patient</option>
@@ -231,6 +226,7 @@
           <div id="docAddRecForm" style="background:#fff; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
             <input type="text" id="recName" placeholder="Receptionist Full Name" />
             <input type="tel" id="recPhone" placeholder="Receptionist Mobile (10 digits)" maxlength="10" />
+                      <input type="email" id="recEmail" placeholder="Receptionist Email ID" />
             <input type="text" id="recClinicUpi" placeholder="Doctor Clinic UPI ID for QR (e.g. clinic@okicici)" style="margin-bottom:8px;" />
             <button class="btn-success" style="padding:9px; font-size:13px;" onclick="addDoctorReceptionist()">+ Add Receptionist (For Admin Approval)</button>
           </div>
@@ -394,45 +390,31 @@
   </div>
 
 <script>
-      let authMode = 'register';
+          let authMode = 'register';
 
- function toggleRoleFields() {
-   const role = document.getElementById('roleSelect').value;
-   const isPatient = role === 'patient';
-   const isStaff = (role === 'representative' || role === 'receptionist');
-   const isReg = authMode === 'register';
+    function toggleRoleFields() {
+      const role = document.getElementById('roleSelect').value;
+      const isPatient = role === 'patient';
+      const isReg = authMode === 'register';
 
-   if (isStaff && isReg) {
-     switchMode('login');
-     return;
-   }
+      document.getElementById('namePhoneDiv').classList.toggle('hidden', !isPatient && !isReg);
+      document.getElementById('fullName').classList.toggle('hidden', !isReg);
+      document.getElementById('phone').classList.remove('hidden');
 
-   document.getElementById('namePhoneDiv').classList.toggle('hidden', !isPatient && !isStaff && !isReg);
-   document.getElementById('fullName').classList.toggle('hidden', !isReg || isStaff);
-   document.getElementById('phone').classList.remove('hidden');
+      document.getElementById('emailPassDiv').classList.toggle('hidden', isPatient);
+      document.getElementById('forgotWrap').classList.toggle('hidden', isPatient || isReg);
+      document.getElementById('doctorFields').classList.toggle('hidden', isPatient || !isReg);
+    }
 
-   document.getElementById('emailPassDiv').classList.toggle('hidden', isPatient || isStaff);
-   document.getElementById('forgotWrap').classList.toggle('hidden', isPatient || isStaff || isReg);
-   document.getElementById('doctorFields').classList.toggle('hidden', isPatient || isStaff || !isReg);
-   document.getElementById('staffCodeDiv').classList.toggle('hidden', !isStaff);
- }
-
- function switchMode(mode) {
-   const role = document.getElementById('roleSelect').value;
-   if (mode === 'register' && (role === 'representative' || role === 'receptionist')) {
-     document.getElementById('roleSelect').value = 'patient';
-   }
-   authMode = mode;
-   document.getElementById('tabRegister').classList.toggle('active', mode === 'register');
-   document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
-   document.getElementById('submitBtn').innerText = mode === 'register' ? 'Register' : 'Login';
-
-   document.getElementById('messageBox').innerText = '';
-   toggleRoleFields();
- }
+    function switchMode(mode) {
+      authMode = mode;
+      document.getElementById('tabRegister').classList.toggle('active', mode === 'register');
+      document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
+      document.getElementById('submitBtn').innerText = mode === 'register' ? 'Register' : 'Login';
+      document.getElementById('messageBox').innerText = '';
+      toggleRoleFields();
+    }
   </script>
-
-  
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
@@ -565,7 +547,7 @@
       }
     };
 
-        window.handleAuth = async function() {
+          window.handleAuth = async function() {
       const msg = document.getElementById('messageBox');
       msg.style.color = '#dc2626';
       msg.innerText = 'Please wait...';
@@ -596,7 +578,7 @@
               await signInWithEmailAndPassword(auth, pseudoEmail, pseudoPass);
             } catch (err) {
               if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
-                return (msg.innerText = 'No account found with this mobile number. Please click the "Register" tab above and enter your name and mobile number.');
+                return (msg.innerText = 'No account found with this mobile number. Please click the "Register" tab above.');
               }
               throw err;
             }
@@ -605,41 +587,16 @@
           return;
         }
 
-        if (role === 'representative' || role === 'receptionist') {
-          const phone = document.getElementById('phone').value.replace(/\D/g, '').slice(-10);
-          const code = document.getElementById('staffCode').value.trim().toUpperCase();
-          if (phone.length !== 10 || !code) {
-            return (msg.innerText = 'Please enter your 10-digit Mobile Number and Code.');
-          }
-
-          if (role === 'representative') {
-            const q = query(collection(db, 'representatives'), where('phone', '==', phone), where('soulCode', '==', code));
-            const snap = await getDocs(q);
-            if (snap.empty) return (msg.innerText = 'Invalid Mobile Number or Soul Code.');
-            const repDoc = snap.docs[0];
-            const repData = repDoc.data();
-            if (repData.active === false) return (msg.innerText = 'Your Representative account is currently inactive.');
-            localStorage.setItem('mc_staff_session', JSON.stringify({ role: 'representative', id: repDoc.id, ...repData }));
-          } else {
-            const q = query(collection(db, 'receptionists'), where('phone', '==', phone), where('recCode', '==', code));
-            const snap = await getDocs(q);
-            if (snap.empty) return (msg.innerText = 'Invalid Mobile Number or Reception Code.');
-            const recDoc = snap.docs[0];
-            const recData = recDoc.data();
-            if (!recData.approved) return (msg.innerText = 'Your Receptionist profile is pending Admin Approval.');
-            localStorage.setItem('mc_staff_session', JSON.stringify({ role: 'receptionist', id: recDoc.id, ...recData }));
-          }
-          msg.innerText = '';
-          loadStaffSession();
-          return;
-        }
-
-        // Doctor / Admin Auth
-        const email = document.getElementById('email').value.trim();
+        // Doctor / Admin / Staff (Representative & Receptionist) Auth
+        const email = document.getElementById('email').value.trim().toLowerCase();
         const password = document.getElementById('password').value.trim();
-        if (!email || !password) return (msg.innerText = 'Please enter your Email and Password.');
+        if (!email || !password) return (msg.innerText = 'Please enter your Email and Password / Staff Code.');
 
         if (authMode === 'register') {
+          const isAlphaNumeric = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@$!%*#?&]{6,}$/.test(password);
+          if (!isAlphaNumeric) {
+            return (msg.innerText = 'Password must be alphanumeric (at least 6 characters with both letters and numbers, e.g., Doc@123).');
+          }
           const name = document.getElementById('fullName').value.trim();
           const phone = document.getElementById('phone').value.trim();
           if (!name || phone.length < 10) return (msg.innerText = 'Please enter your Name and 10-digit WhatsApp number.');
@@ -669,13 +626,52 @@
           const cred = await createUserWithEmailAndPassword(auth, email, password);
           await setDoc(doc(db, 'users', cred.user.uid), userData);
         } else {
-          await signInWithEmailAndPassword(auth, email, password);
+          try {
+            await signInWithEmailAndPassword(auth, email, password);
+          } catch (authErr) {
+            const staffCode = password.toUpperCase();
+
+            // 1. Check Representative (Email + Soul Code)
+            const repSnap = await getDocs(query(
+              collection(db, 'representatives'),
+              where('repEmail', '==', email),
+              where('soulCode', '==', staffCode)
+            ));
+            if (!repSnap.empty) {
+              const repDoc = repSnap.docs[0];
+              const repData = repDoc.data();
+              if (!repData.approved) return (msg.innerText = 'Your Representative Soul Code is pending Admin Approval.');
+              localStorage.setItem('mc_staff_session', JSON.stringify({ role: 'representative', id: repDoc.id, name: repData.repName, ...repData }));
+              msg.innerText = '';
+              loadStaffSession();
+              return;
+            }
+
+            // 2. Check Receptionist (Email + Reception Code)
+            const recSnap = await getDocs(query(
+              collection(db, 'receptionists'),
+              where('email', '==', email),
+              where('recCode', '==', staffCode)
+            ));
+            if (!recSnap.empty) {
+              const recDoc = recSnap.docs[0];
+              const recData = recDoc.data();
+              if (!recData.approved) return (msg.innerText = 'Your Receptionist profile is pending Admin Approval.');
+              localStorage.setItem('mc_staff_session', JSON.stringify({ role: 'receptionist', id: recDoc.id, ...recData }));
+              msg.innerText = '';
+              loadStaffSession();
+              return;
+            }
+
+            throw authErr;
+          }
         }
         msg.innerText = '';
       } catch (e) {
         msg.innerText = e.message;
       }
     };
+  
 
     window.loadStaffSession = function() {
       const raw = localStorage.getItem('mc_staff_session');
@@ -867,18 +863,19 @@
       return `${prefix}-${randNum}`;
     }
 
-    window.addDoctorRepresentative = async function() {
+        window.addDoctorRepresentative = async function() {
       const maxLimit = Number(currentUserData?.soulMaxLimit || 0);
       if (!currentUserData?.soulApproved || maxLimit <= 0) {
         return alert('Soul Code Program is not approved by Admin yet.');
       }
       const repName = document.getElementById('repName').value.trim();
       const repPhone = document.getElementById('repPhone').value.replace(/\D/g, '').slice(-10);
+      const repEmail = document.getElementById('repEmail').value.trim().toLowerCase();
       const commType = document.getElementById('repCommType').value;
       const commValue = Number(document.getElementById('repCommValue').value || 0);
 
-      if (!repName || repPhone.length !== 10 || commValue <= 0) {
-        return alert('Please enter Representative Name, 10-digit Mobile, and valid Commission.');
+      if (!repName || repPhone.length !== 10 || !repEmail || commValue <= 0) {
+        return alert('Please enter Representative Name, 10-digit Mobile, Email ID, and valid Commission.');
       }
 
       const existingSnap = await getDocs(query(collection(db, 'representatives'), where('doctorId', '==', currentDoctorId)));
@@ -892,6 +889,7 @@
         doctorName: currentUserData.name,
         repName,
         repPhone,
+        repEmail,
         commType,
         commValue,
         repUpiId: document.getElementById('repUpiId')?.value.trim() || '',
@@ -902,12 +900,12 @@
 
       document.getElementById('repName').value = '';
       document.getElementById('repPhone').value = '';
+      document.getElementById('repEmail').value = '';
       document.getElementById('repCommValue').value = '';
-      if(document.getElementById('repUpiId')) document.getElementById('repUpiId').value = '';
+      if (document.getElementById('repUpiId')) document.getElementById('repUpiId').value = '';
       alert(`Representative added with Soul Code: ${soulCode}. It will become active once Admin approves it.`);
       loadDoctorRepresentatives();
     };
-
             window.loadDoctorRepresentatives = async function() {
       const listEl = document.getElementById('doctorRepsList');
       const quotaEl = document.getElementById('docSoulQuotaInfo');
@@ -2097,32 +2095,7 @@
       toggleDocRepsPanel(docId, docName);
     };
         // ================= RECEPTIONIST & REPRESENTATIVE MANAGEMENT =================
-    window.addDoctorReceptionist = async function() {
-      const name = document.getElementById('recName').value.trim();
-      const phone = document.getElementById('recPhone').value.replace(/\D/g, '').slice(-10);
-      const clinicUpiId = document.getElementById('recClinicUpi').value.trim();
-      if (!name || phone.length !== 10 || !clinicUpiId) {
-        return alert('Please enter Receptionist Name, 10-digit Mobile, and your Clinic UPI ID.');
-      }
-      const prefix = name.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 3) || 'REC';
-      const rand = Math.floor(1000 + Math.random() * 9000);
-      const recCode = `${prefix}-${rand}`;
-
-      await addDoc(collection(db, 'receptionists'), {
-        doctorId: currentDoctorId,
-        doctorName: currentUserData.name,
-        clinicName: currentUserData.clinicName || '',
-        name, phone, clinicUpiId, recCode,
-        approved: false,
-        createdAt: new Date().toISOString()
-      });
-
-      document.getElementById('recName').value = '';
-      document.getElementById('recPhone').value = '';
-      document.getElementById('recClinicUpi').value = '';
-      alert(`Receptionist added! Code: ${recCode}. Waiting for Admin Approval.`);
-      loadDoctorReceptionists();
-    };
+    
 
     window.loadDoctorReceptionists = async function() {
       const box = document.getElementById('doctorRecList');
