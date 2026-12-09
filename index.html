@@ -2657,33 +2657,33 @@
         card.insertAdjacentHTML('beforeend', alertHtml);
       }).observe(card, { childList: true });
     })();
-         (function enhanceAdminDashboardUI() {
-      const adminDash = document.getElementById('adminDashboard');
-      if (!adminDash) return;
-
+            (function enhanceAdminDashboardUI() {
       let activeAdminTab = 'doctors';
 
-      function findSectionByText(text) {
-        const candidates = Array.from(adminDash.querySelectorAll('div, section')).filter(el => {
+      function getBoxContaining(phrase) {
+        const all = Array.from(document.querySelectorAll('div, section')).filter(el => {
           if (el.id === 'adminModernNav' || el.closest('#adminModernNav')) return false;
-          const h = el.querySelector('h2, h3, h4, strong');
-          return h && h.textContent.includes(text);
+          if (el.offsetParent === null) return false; // sirf visible elements dekhein
+          return (el.textContent || '').includes(phrase);
         });
-        // Sabse chhota parent box return karein jo poore section ko hold karta hai
-        return candidates.sort((a, b) => a.innerHTML.length - b.innerHTML.length)[0] || null;
+        // Sabse chhota card box chunein jo us section ko wrap karta hai
+        return all.sort((a, b) => a.innerHTML.length - b.innerHTML.length)[0] || null;
       }
 
       function applyAdminLayout() {
-        if (adminDash.classList.contains('hidden')) return;
+        const summaryHeading = Array.from(document.querySelectorAll('*')).find(
+          el => el.children.length === 0 && (el.textContent || '').trim().startsWith('Admin Commission & Booking Summary')
+        );
+        if (!summaryHeading || summaryHeading.offsetParent === null) return;
 
-        const summaryCard = findSectionByText('Admin Commission');
-        const doctorsSec = findSectionByText('Registered Doctors');
-        const slotSec = findSectionByText('Live Slot Monitor');
-        const apptSec = findSectionByText('All Appointments');
+        const summaryCard = summaryHeading.closest('div');
+        const doctorsSec = getBoxContaining('Registered Doctors (');
+        const slotSec = getBoxContaining('Live Slot Monitor & Control');
+        const apptSec = getBoxContaining('All Appointments & Payment Verification');
 
-        if (!doctorsSec && !apptSec) return;
+        if (!summaryCard || !doctorsSec) return;
 
-        const sumText = summaryCard ? summaryCard.textContent : '';
+        const sumText = summaryCard.textContent || '';
         const verifiedM = sumText.match(/Verified Bookings:\s*(\d+)/i);
         const earnedM = sumText.match(/Booking Fee Earned:\s*(₹[\d,]+)/i);
         const pendingUpiM = sumText.match(/Pending Patient UPI Verification:\s*(\d+)/i);
@@ -2693,8 +2693,7 @@
         if (!navWrap) {
           navWrap = document.createElement('div');
           navWrap.id = 'adminModernNav';
-          const target = summaryCard || doctorsSec;
-          target.parentNode.insertBefore(navWrap, target);
+          summaryCard.parentNode.insertBefore(navWrap, summaryCard);
         }
 
         navWrap.innerHTML = `
@@ -2735,9 +2734,9 @@
         activeAdminTab = tab;
         applyAdminLayout();
       };
-
-      setInterval(applyAdminLayout, 600);
+      setInterval(applyAdminLayout, 500);
     })();
+
  
   </script>
 </body>
