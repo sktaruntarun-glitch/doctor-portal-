@@ -2264,57 +2264,48 @@
       loadReceptionBookings();
     };
 
-            window.renderReceptionSlotGrid = async function() {
+                window.renderReceptionSlotGrid = async function() {
       const grid = document.getElementById('recSlotGrid');
       const dateStr = document.getElementById('recBookingDate').value;
       if (!grid || !dateStr || !recDocData) return;
       grid.innerHTML = '<span style="font-size:12px; color:#64748b;">Loading slots...</span>';
 
       try {
+        const uSnap = await getDoc(doc(db, 'users', recDocData.id));
+        if (uSnap.exists()) recDocData = { id: uSnap.id, ...uSnap.data() };
+
+        if (typeof isClinicClosedOnDate === 'function' && isClinicClosedOnDate(recDocData, dateStr)) {
+          grid.innerHTML = '<p style="grid-column:1/-1; color:#dc2626; font-weight:600; text-align:center;">Clinic is closed on this date (Weekly Off / Holiday).</p>';
+          return;
+        }
+
         const bSnap = await getDocs(query(collection(db, 'appointments'), where('doctorId', '==', recDocData.id), where('date', '==', dateStr)));
         const bookedTimes = new Set();
         bSnap.forEach(d => {
           const b = d.data();
-          if (b.status !== 'Cancelled') bookedTimes.add(b.time);
+          const slotVal = b.timeSlot || b.time;
+          if (slotVal && b.status !== 'Cancelled') bookedTimes.add(slotVal);
         });
 
-        const toMins = (str) => {
-          const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-          if (!m) return null;
-          let h = parseInt(m[1], 10);
-          const min = parseInt(m[2], 10);
-          const ap = m[3].toUpperCase();
-          if (ap === 'PM' && h !== 12) h += 12;
-          if (ap === 'AM' && h === 12) h = 0;
-          return h * 60 + min;
-        };
-        const toTimeStr = (mins) => {
-          let h24 = Math.floor(mins / 60);
-          const m = mins % 60;
-          const ap = h24 >= 12 ? 'PM' : 'AM';
-          let h12 = h24 % 12;
-          if (h12 === 0) h12 = 12;
-          return `${h12}:${String(m).padStart(2, '0')} ${ap}`;
-        };
-
-        const startM = toMins(recDocData.startTime) ?? 540;
-        const endM = toMins(recDocData.endTime) ?? 1200;
-        const slots = [];
-        for (let t = startM; t <= endM; t += 15) {
-          slots.push(toTimeStr(t));
+        const closedSlots = (recDocData.unavailableSlots && recDocData.unavailableSlots[dateStr]) || [];
+        let slots = typeof getDoctorAllowedSlots === 'function' ? getDoctorAllowedSlots(recDocData) : [];
+        if (typeof isPastSlotToday === 'function') {
+          slots = slots.filter(s => !isPastSlotToday(dateStr, s));
         }
 
-        const closedSlots = (recDocData.unavailableSlots && recDocData.unavailableSlots[dateStr]) || [];
+        if (slots.length === 0) {
+          grid.innerHTML = '<p style="grid-column:1/-1; color:#64748b; font-weight:600; text-align:center;">All time slots for today have already passed.</p>';
+          return;
+        }
+
         grid.innerHTML = slots.map(t => {
           const isTaken = bookedTimes.has(t) || closedSlots.includes(t);
-          return `<button type="button" class="slot-btn ${isTaken ? 'slot-booked' : 'slot-available'}" ${isTaken ? 'disabled' : `onclick="selectReceptionSlot('${t}')"`}>${t}</button>`;
+          return `<button type="button" class="slot-btn ${isTaken ? 'slot-booked' : 'slot-avail'}" ${isTaken ? 'disabled' : `onclick="selectReceptionSlot('${t}')"`}>${t}</button>`;
         }).join('');
       } catch (err) {
         grid.innerHTML = `<span style="font-size:12px; color:#dc2626;">Error: ${err.message}</span>`;
       }
     };
-
-
 
     window.selectReceptionSlot = function(timeStr) {
       document.getElementById('recSelectedTime').value = timeStr;
@@ -2333,15 +2324,16 @@
       if (!date || !time) return alert('Please select a date and an available 15-min time slot.');
       if (!patientName || patientPhone.length !== 10) return alert('Please enter Patient Name and 10-digit Mobile Number.');
 
-      // Double-booking check before saving
       const dupSnap = await getDocs(query(
         collection(db, 'appointments'),
         where('doctorId', '==', recDocData.id),
-        where('date', '==', date),
-        where('time', '==', time)
+        where('date', '==', date)
       ));
       let conflict = false;
-      dupSnap.forEach(d => { if (d.data().status !== 'Cancelled') conflict = true; });
+      dupSnap.forEach(d => {
+        const b = d.data();
+        if ((b.timeSlot === time || b.time === time) && b.status !== 'Cancelled') conflict = true;
+      });
       if (conflict) {
         alert('This slot was just booked! Please select another slot.');
         renderReceptionSlotGrid();
@@ -2355,7 +2347,10 @@
         clinicName: recDocData.clinicName || '',
         patientId: `walkin_${patientPhone}`,
         patientName, patientPhone, age, gender, problem,
-        date, time, token,
+        date,
+        timeSlot: time,
+        time,
+        token,
         fee: Number(recDocData.fee || 0),
         status: 'Booked',
         bookingSource: 'reception',
@@ -2387,7 +2382,7 @@
       }
       const rows = [];
       snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
-      rows.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+      rows.sort((a, b) => ((a.timeSlot || a.time || '').localeCompare(b.timeSlot || b.time || '')));
 
       box.innerHTML = rows.map(b => `
         <div class="card" style="font-size:13px;">
@@ -2395,11 +2390,10 @@
             <strong>${b.patientName} (${b.patientPhone})</strong>
             <span class="badge ${b.status === 'Completed' ? 'badge-approved' : 'badge-pending'}">${b.status}</span>
           </div>
-          <div style="margin-top:3px;">Time: <b>${b.time}</b> • Token: <b>#${b.token || ''}</b> • Source: <b>${b.bookingSource === 'reception' ? 'Reception/Walk-in' : 'Online'}</b></div>
+          <div style="margin-top:3px;">Time: <b>${b.timeSlot || b.time || ''}</b> • Token: <b>#${b.token || ''}</b> • Source: <b>${b.bookingSource === 'reception' ? 'Reception/Walk-in' : 'Online'}</b></div>
         </div>
       `).join('');
     };
-
         window.logoutUser = async () => { localStorage.removeItem('mc_staff_session'); await signOut(auth); location.reload(); };
   </script>
 </body>
