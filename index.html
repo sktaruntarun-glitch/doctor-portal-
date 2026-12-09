@@ -2600,6 +2600,59 @@
         card.insertAdjacentHTML('beforeend', alertHtml);
       }).observe(card, { childList: true });
     })();
+    (function enableRepEmailLogin() {
+      const loginBtn = Array.from(document.querySelectorAll('button')).find(
+        b => b.textContent.trim().toLowerCase() === 'login' && b.closest('#authSection, #loginForm, .card, body')
+      );
+      if (!loginBtn) return;
+
+      loginBtn.addEventListener('click', async function(e) {
+        const authBox = loginBtn.closest('div') || document;
+        const emailInput = authBox.querySelector('input[type="email"]');
+        const passInput = authBox.querySelector('input[type="password"]');
+        const emailVal = (emailInput?.value || '').trim().toLowerCase();
+        const passVal = (passInput?.value || '').trim();
+
+        if (!emailVal || !passVal) return;
+
+        try {
+          const repSnap = await getDocs(query(collection(db, 'representatives')));
+          const matchedDoc = repSnap.docs.find(d => {
+            const r = d.data();
+            const rEmail = (r.repEmail || r.email || '').trim().toLowerCase();
+            const rCode = (r.soulCode || '').trim().toUpperCase();
+            const rPhone = (r.repPhone || r.phone || '').trim();
+            return rEmail === emailVal && (passVal.toUpperCase() === rCode || passVal === rPhone);
+          });
+
+          if (!matchedDoc) return; // Agar Rep nahi hai toh normal Doctor/Patient login chalne dein
+
+          e.preventDefault();
+          e.stopImmediatePropagation();
+
+          const repData = { id: matchedDoc.id, ...matchedDoc.data() };
+          if (!repData.approved) {
+            alert('Aapka Representative account abhi Admin approval ke liye pending hai.');
+            return;
+          }
+
+          window.currentUserData = { role: 'representative', name: repData.repName, ...repData };
+          localStorage.setItem('mc_staff_session', JSON.stringify(window.currentUserData));
+
+          document.querySelectorAll('#authSection, #doctorDashboard, #patientDashboard, #receptionistDashboard, #adminDashboard').forEach(el => el.classList.add('hidden'));
+          const repDash = document.getElementById('representativeDashboard');
+          if (repDash) repDash.classList.remove('hidden');
+
+          if (typeof loadRepresentativeDashboard === 'function') {
+            loadRepresentativeDashboard(repData);
+          } else {
+            location.reload();
+          }
+        } catch (err) {
+          console.error('Rep email login check error:', err);
+        }
+      }, true);
+    })();
 
   </script>
 </body>
