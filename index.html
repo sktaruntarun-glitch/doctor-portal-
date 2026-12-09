@@ -200,10 +200,11 @@
             <button class="btn-danger" style="padding:12px;" onclick="toggleEditProfile()">Cancel</button>
           </div>
         </div>
-                <div id="doctorSoulSection" class="card hidden" style="border-color:#93c5fd; background:#f8fafc;">
+                     <div id="doctorSoulSection" class="card hidden" style="border-color:#93c5fd; background:#f8fafc;">
           <h3 style="color:#1e3a8a;">My Representatives (Soul Code Network)</h3>
           <p id="docSoulQuotaInfo" style="font-size:12px; color:#475569; margin-bottom:8px;"></p>
-          <div id="docAddRepForm" style="background:#fff; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
+          <button type="button" id="toggleRepFormBtn" class="btn-primary" style="padding:9px; font-size:13px; margin-bottom:10px;" onclick="toggleRepForm()">+ Add New Representative</button>
+          <div id="docAddRepForm" style="display:none; background:#fff; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
             <input type="text" id="repName" placeholder="Representative Full Name" />
             <input type="tel" id="repPhone" placeholder="Representative Mobile (10 digits)" maxlength="10" />
             <input type="email" id="repEmail" placeholder="Representative Email ID" />
@@ -216,23 +217,26 @@
               <input type="number" id="repCommValue" placeholder="Amount (₹) or %" min="1" style="flex:1;" />
             </div>
             <input type="text" id="repUpiId" placeholder="Representative UPI ID (Optional, e.g. name@okicici)" style="margin-bottom:8px;" />
-            <button class="btn-primary" style="padding:9px; font-size:13px;" onclick="addDoctorRepresentative()">+ Add Representative (For Admin Approval)</button>
+            <div style="display:flex; gap:6px;">
+              <button class="btn-primary" style="flex:1; padding:9px; font-size:13px; margin:0;" onclick="addDoctorRepresentative()">+ Add Representative (For Admin Approval)</button>
+              <button type="button" class="btn-danger" style="padding:9px 12px; font-size:13px; margin:0;" onclick="toggleRepForm(false)">Cancel</button>
+            </div>
           </div>
           <div id="doctorRepsList"></div>
         </div>
+
         <div id="doctorReceptionSection" class="card" style="border-color:#a7f3d0; background:#f0fdf4;">
           <h3 style="color:#065f46;">My Clinic Receptionist (Phone & Walk-in Bookings)</h3>
-          <p style="font-size:12px; color:#475569; margin-bottom:8px;">Add your clinic receptionist with your Clinic UPI ID. Once Admin approves, they can manage phone bookings & show your UPI QR.</p>
+          <p id="docRecHelperText" style="font-size:12px; color:#475569; margin-bottom:8px;">Add your clinic receptionist with your Clinic UPI ID. Once Admin approves, they can manage phone bookings & show your UPI QR.</p>
           <div id="docAddRecForm" style="background:#fff; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
             <input type="text" id="recName" placeholder="Receptionist Full Name" />
             <input type="tel" id="recPhone" placeholder="Receptionist Mobile (10 digits)" maxlength="10" />
-                      <input type="email" id="recEmail" placeholder="Receptionist Email ID" />
+            <input type="email" id="recEmail" placeholder="Receptionist Email ID" />
             <input type="text" id="recClinicUpi" placeholder="Doctor Clinic UPI ID for QR (e.g. clinic@okicici)" style="margin-bottom:8px;" />
             <button class="btn-success" style="padding:9px; font-size:13px;" onclick="addDoctorReceptionist()">+ Add Receptionist (For Admin Approval)</button>
           </div>
           <div id="doctorRecList"></div>
         </div>
-
         <div class="card">
           <h3>Clinic Time Slot Control (15-Min)</h3>
           <input type="date" id="docManageDate" onchange="renderDoctorSlotGrid()" />
@@ -2395,6 +2399,36 @@
       `).join('');
     };
         window.logoutUser = async () => { localStorage.removeItem('mc_staff_session'); await signOut(auth); location.reload(); };
+            window.toggleRepForm = function(forceState) {
+      const form = document.getElementById('docAddRepForm');
+      const btn = document.getElementById('toggleRepFormBtn');
+      if (!form || !btn) return;
+      const show = typeof forceState === 'boolean' ? forceState : form.style.display === 'none';
+      form.style.display = show ? 'block' : 'none';
+      btn.style.display = show ? 'none' : 'block';
+    };
+
+    (function setupStaffFormAutoToggle() {
+      const recList = document.getElementById('doctorRecList');
+      const repList = document.getElementById('doctorRepsList');
+
+      if (recList) {
+        new MutationObserver(() => {
+          const hasRec = recList.children.length > 0 && !/no receptionist/i.test(recList.innerText);
+          const recForm = document.getElementById('docAddRecForm');
+          const recHint = document.getElementById('docRecHelperText');
+          if (recForm) recForm.style.display = hasRec ? 'none' : 'block';
+          if (recHint) recHint.style.display = hasRec ? 'none' : 'block';
+        }).observe(recList, { childList: true, subtree: true });
+      }
+
+      if (repList) {
+        new MutationObserver(() => {
+          toggleRepForm(false);
+        }).observe(repList, { childList: true });
+      }
+    })();
+
   </script>
 </body>
 </html>
