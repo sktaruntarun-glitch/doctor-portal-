@@ -53,6 +53,59 @@
       .slot-grid { grid-template-columns: repeat(8, 1fr); gap: 8px; max-height: 280px; }
       .slot-btn { padding: 9px 4px; font-size: 12px; }
     }
+       /* === ADMIN DASHBOARD MODERN UI === */
+    .admin-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    @media (min-width: 640px) {
+      .admin-kpi-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .admin-kpi-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .admin-kpi-card:hover { transform: translateY(-1px); border-color: #3b82f6; }
+    .admin-kpi-label { font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; }
+    .admin-kpi-val { font-size: 18px; font-weight: 700; color: #0f172a; margin-top: 2px; }
+
+    .admin-tabs-bar {
+      display: flex;
+      gap: 6px;
+      background: #f1f5f9;
+      padding: 5px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      overflow-x: auto;
+    }
+    .admin-tab-btn {
+      flex: 1;
+      white-space: nowrap;
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      margin: 0;
+      transition: all 0.15s ease;
+    }
+    .admin-tab-btn.active {
+      background: #1d4ed8;
+      color: #fff;
+      box-shadow: 0 2px 5px rgba(29, 78, 216, 0.25);
+    }
+    .admin-section-hidden { display: none !important; }
+ 
   </style>
 
 </head>
@@ -2603,6 +2656,92 @@
         });
         card.insertAdjacentHTML('beforeend', alertHtml);
       }).observe(card, { childList: true });
+    })();
+       (function enhanceAdminDashboardUI() {
+      const adminDash = document.getElementById('adminDashboard');
+      if (!adminDash) return;
+
+      let activeAdminTab = 'doctors';
+
+      function applyAdminLayout() {
+        if (adminDash.classList.contains('hidden')) return;
+
+        // Sections ko headings/inputs ke zariye pehchanein
+        const allCards = Array.from(adminDash.children).filter(el => el.tagName === 'DIV');
+        let summaryCard = null, doctorsSec = null, slotSec = null, apptSec = null;
+
+        allCards.forEach(box => {
+          const txt = box.textContent || '';
+          if (txt.includes('Admin Commission') || box.querySelector('#adminUpiInput')) summaryCard = box;
+          else if (txt.includes('Registered Doctors') || box.querySelector('#adminDocList')) doctorsSec = box;
+          else if (txt.includes('Live Slot Monitor')) slotSec = box;
+          else if (txt.includes('All Appointments') || box.querySelector('#adminBookingList')) apptSec = box;
+        });
+
+        if (!doctorsSec || !apptSec) return;
+
+        // Summary numbers nikaalein
+        const sumText = summaryCard ? summaryCard.textContent : '';
+        const verifiedM = sumText.match(/Verified Bookings:\s*(\d+)/i);
+        const earnedM = sumText.match(/Booking Fee Earned:\s*(₹[\d,]+)/i);
+        const pendingUpiM = sumText.match(/Pending Patient UPI Verification:\s*(\d+)/i);
+        const settleM = sumText.match(/Settlement UTR Pending\s*\(([^)]+)\)/i);
+
+        // Top KPI Grid + Tabs Bar banayein (agar pehle se nahi hai)
+        let navWrap = document.getElementById('adminModernNav');
+        if (!navWrap) {
+          navWrap = document.createElement('div');
+          navWrap.id = 'adminModernNav';
+          const insertTarget = summaryCard || doctorsSec;
+          adminDash.insertBefore(navWrap, insertTarget);
+        }
+
+        navWrap.innerHTML = `
+          <div class="admin-kpi-grid">
+            <div class="admin-kpi-card" style="border-left: 3px solid #2563eb;" onclick="switchAdminTab('appointments')">
+              <div class="admin-kpi-label">Verified Bookings</div>
+              <div class="admin-kpi-val" style="color:#1d4ed8;">${verifiedM ? verifiedM[1] : '0'}</div>
+            </div>
+            <div class="admin-kpi-card" style="border-left: 3px solid #16a34a;" onclick="switchAdminTab('appointments')">
+              <div class="admin-kpi-label">Platform Fee Earned</div>
+              <div class="admin-kpi-val" style="color:#15803d;">${earnedM ? earnedM[1] : '₹0'}</div>
+            </div>
+            <div class="admin-kpi-card" style="border-left: 3px solid #d97706;" onclick="switchAdminTab('appointments')">
+              <div class="admin-kpi-label">Pending UPI Check</div>
+              <div class="admin-kpi-val" style="color:#b45309;">${pendingUpiM ? pendingUpiM[1] : '0'}</div>
+            </div>
+            <div class="admin-kpi-card" style="border-left: 3px solid #dc2626;" onclick="switchAdminTab('doctors')">
+              <div class="admin-kpi-label">Settlement Pending</div>
+              <div class="admin-kpi-val" style="color:#b91c1c; font-size:14px; margin-top:5px;">${settleM ? settleM[1] : 'All Settled'}</div>
+            </div>
+          </div>
+
+          <div class="admin-tabs-bar">
+            <button type="button" class="admin-tab-btn ${activeAdminTab === 'doctors' ? 'active' : ''}" onclick="switchAdminTab('doctors')">Doctors & Staff</button>
+            <button type="button" class="admin-tab-btn ${activeAdminTab === 'appointments' ? 'active' : ''}" onclick="switchAdminTab('appointments')">Appointments & UTR</button>
+            <button type="button" class="admin-tab-btn ${activeAdminTab === 'slots' ? 'active' : ''}" onclick="switchAdminTab('slots')">Live Slots</button>
+            <button type="button" class="admin-tab-btn ${activeAdminTab === 'settings' ? 'active' : ''}" onclick="switchAdminTab('settings')">Admin UPI & Alerts</button>
+          </div>
+        `;
+
+        // Active tab ke hisab se sections dikhayein/chhupayein
+        if (doctorsSec) doctorsSec.classList.toggle('admin-section-hidden', activeAdminTab !== 'doctors');
+        if (apptSec) apptSec.classList.toggle('admin-section-hidden', activeAdminTab !== 'appointments');
+        if (slotSec) slotSec.classList.toggle('admin-section-hidden', activeAdminTab !== 'slots');
+        if (summaryCard) summaryCard.classList.toggle('admin-section-hidden', activeAdminTab !== 'settings');
+      }
+
+      window.switchAdminTab = function(tab) {
+        activeAdminTab = tab;
+        applyAdminLayout();
+      };
+
+      new MutationObserver(() => applyAdminLayout()).observe(adminDash, {
+        attributes: true,
+        attributeFilter: ['class'],
+        childList: true,
+        subtree: true
+      });
     })();
   </script>
 </body>
