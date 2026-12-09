@@ -2657,32 +2657,24 @@
         card.insertAdjacentHTML('beforeend', alertHtml);
       }).observe(card, { childList: true });
     })();
-            (function enhanceAdminDashboardUI() {
+               (function enhanceAdminDashboardUI() {
       let activeAdminTab = 'doctors';
-
-      function getBoxContaining(phrase) {
-        const all = Array.from(document.querySelectorAll('div, section')).filter(el => {
-          if (el.id === 'adminModernNav' || el.closest('#adminModernNav')) return false;
-          if (el.offsetParent === null) return false; // sirf visible elements dekhein
-          return (el.textContent || '').includes(phrase);
-        });
-        // Sabse chhota card box chunein jo us section ko wrap karta hai
-        return all.sort((a, b) => a.innerHTML.length - b.innerHTML.length)[0] || null;
-      }
 
       function applyAdminLayout() {
         const summaryHeading = Array.from(document.querySelectorAll('*')).find(
           el => el.children.length === 0 && (el.textContent || '').trim().startsWith('Admin Commission & Booking Summary')
         );
-        if (!summaryHeading || summaryHeading.offsetParent === null) return;
+        if (!summaryHeading) return;
 
+        // Summary box aur uska parent (#adminDashboard) pakdein
         const summaryCard = summaryHeading.closest('div');
-        const doctorsSec = getBoxContaining('Registered Doctors (');
-        const slotSec = getBoxContaining('Live Slot Monitor & Control');
-        const apptSec = getBoxContaining('All Appointments & Payment Verification');
+        const container = summaryCard ? summaryCard.parentElement : null;
+        if (!summaryCard || !container) return;
 
-        if (!summaryCard || !doctorsSec) return;
+        // Agar galti se container par hidden class lag gayi ho toh use hatayein
+        container.classList.remove('admin-section-hidden');
 
+        // Summary numbers nikaalein
         const sumText = summaryCard.textContent || '';
         const verifiedM = sumText.match(/Verified Bookings:\s*(\d+)/i);
         const earnedM = sumText.match(/Booking Fee Earned:\s*(₹[\d,]+)/i);
@@ -2693,7 +2685,7 @@
         if (!navWrap) {
           navWrap = document.createElement('div');
           navWrap.id = 'adminModernNav';
-          summaryCard.parentNode.insertBefore(navWrap, summaryCard);
+          container.insertBefore(navWrap, summaryCard);
         }
 
         navWrap.innerHTML = `
@@ -2724,18 +2716,28 @@
           </div>
         `;
 
-        if (doctorsSec) doctorsSec.classList.toggle('admin-section-hidden', activeAdminTab !== 'doctors');
-        if (apptSec) apptSec.classList.toggle('admin-section-hidden', activeAdminTab !== 'appointments');
-        if (slotSec) slotSec.classList.toggle('admin-section-hidden', activeAdminTab !== 'slots');
-        if (summaryCard) summaryCard.classList.toggle('admin-section-hidden', activeAdminTab !== 'settings');
+        // Container ke direct children ko kram (order) se 4 tabs mein baantein
+        let currentGroup = 'settings';
+        Array.from(container.children).forEach(child => {
+          if (child.id === 'adminModernNav' || child.tagName === 'SCRIPT' || child.tagName === 'STYLE') return;
+
+          const txt = child.textContent || '';
+          if (txt.includes('Registered Doctors')) currentGroup = 'doctors';
+          else if (txt.includes('Live Slot Monitor')) currentGroup = 'slots';
+          else if (txt.includes('All Appointments')) currentGroup = 'appointments';
+
+          child.classList.toggle('admin-section-hidden', currentGroup !== activeAdminTab);
+        });
       }
 
       window.switchAdminTab = function(tab) {
         activeAdminTab = tab;
         applyAdminLayout();
       };
+
       setInterval(applyAdminLayout, 500);
     })();
+
 
  
   </script>
