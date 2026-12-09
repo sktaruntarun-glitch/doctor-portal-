@@ -2268,10 +2268,26 @@
       loadReceptionBookings();
     };
 
-                window.renderReceptionSlotGrid = async function() {
+                    window.renderReceptionSlotGrid = async function() {
+      const dateInput = document.getElementById('recBookingDate');
       const grid = document.getElementById('recSlotGrid');
-      const dateStr = document.getElementById('recBookingDate').value;
-      if (!grid || !dateStr || !recDocData) return;
+      if (!dateInput || !grid || !recDocData) return;
+
+      const today = typeof todayStr === 'function' ? todayStr() : new Date().toLocaleDateString('en-CA');
+      const maxAllowed = new Date(Date.now() + 4 * 86400000).toLocaleDateString('en-CA');
+      dateInput.min = today;
+      dateInput.max = maxAllowed;
+
+      let dateStr = dateInput.value;
+      if (!dateStr || dateStr < today || dateStr > maxAllowed) {
+        if (dateStr && (dateStr < today || dateStr > maxAllowed)) {
+          alert('Booking is only available from today up to the next 5 days.');
+        }
+        dateInput.value = today;
+        dateStr = today;
+        if (typeof loadReceptionBookings === 'function') loadReceptionBookings();
+      }
+
       grid.innerHTML = '<span style="font-size:12px; color:#64748b;">Loading slots...</span>';
 
       try {
@@ -2303,14 +2319,16 @@
         }
 
         grid.innerHTML = slots.map(t => {
-          const isTaken = bookedTimes.has(t) || closedSlots.includes(t);
-          return `<button type="button" class="slot-btn ${isTaken ? 'slot-booked' : 'slot-avail'}" ${isTaken ? 'disabled' : `onclick="selectReceptionSlot('${t}')"`}>${t}</button>`;
+          const isBooked = bookedTimes.has(t);
+          const isClosed = closedSlots.includes(t);
+          const cls = isBooked ? 'slot-booked' : (isClosed ? 'slot-unavail' : 'slot-avail');
+          const disabledAttr = (isBooked || isClosed) ? 'disabled' : `onclick="selectReceptionSlot('${t}')"`;
+          return `<button type="button" class="slot-btn ${cls}" ${disabledAttr}>${t}</button>`;
         }).join('');
       } catch (err) {
         grid.innerHTML = `<span style="font-size:12px; color:#dc2626;">Error: ${err.message}</span>`;
       }
     };
-
     window.selectReceptionSlot = function(timeStr) {
       document.getElementById('recSelectedTime').value = timeStr;
       document.getElementById('recSelectedTimeBadge').innerText = `Selected Slot: ${timeStr}`;
