@@ -2600,7 +2600,7 @@
         card.insertAdjacentHTML('beforeend', alertHtml);
       }).observe(card, { childList: true });
     })();
-        (function enableRepEmailLogin() {
+           (function enableRepEmailLogin() {
       const loginBtns = Array.from(document.querySelectorAll('button')).filter(
         b => b.textContent.trim().toLowerCase() === 'login'
       );
@@ -2615,27 +2615,43 @@
             return;
           }
 
-          const authBox = loginBtn.closest('#authSection, .card, form, div') || document;
-          const emailInput = authBox.querySelector('input[type="email"]');
-          const passInput = authBox.querySelector('input[type="password"]');
+          // Bada Login submit button hi pakdein (upar wala tab nahi)
+          if (loginBtn.offsetWidth < 120) return;
+
+          const scope = document.getElementById('authSection') || document;
+          const emailInput = scope.querySelector('#loginEmail, input[type="email"], input[placeholder*="Email" i]');
+          const passInput = scope.querySelector('#loginPassword, input[type="password"]');
           const emailVal = (emailInput?.value || '').trim().toLowerCase();
           const passVal = (passInput?.value || '').trim();
 
-          // Agar tab button dabaya gaya hai ya box khali hai toh normal chalne dein
-          if (!emailVal || !passVal || loginBtn.offsetWidth < 120) return;
+          if (!emailVal || !passVal) return;
 
           e.preventDefault();
           e.stopImmediatePropagation();
 
           try {
             const repSnap = await getDocs(collection(db, 'representatives'));
-            const matchedDoc = repSnap.docs.find(d => {
+            let matchedDoc = null;
+            let codeOnlyMatch = null;
+
+            repSnap.forEach(d => {
               const r = d.data();
               const rEmail = (r.repEmail || r.email || '').trim().toLowerCase();
               const rCode = (r.soulCode || '').trim().toUpperCase();
               const rPhone = (r.repPhone || r.phone || '').trim();
-              return rEmail === emailVal && (passVal.toUpperCase() === rCode || passVal === rPhone);
+              const passMatch = (passVal.toUpperCase() === rCode || passVal === rPhone);
+
+              if (rEmail === emailVal && passMatch) {
+                matchedDoc = d;
+              } else if (passVal.toUpperCase() === rCode && rCode) {
+                codeOnlyMatch = r;
+              }
             });
+
+            if (!matchedDoc && codeOnlyMatch) {
+              alert(`Soul Code (${codeOnlyMatch.soulCode}) mil gaya, lekin iska registered Email "${codeOnlyMatch.repEmail || 'Not Set'}" hai. Wahi Email daal kar login karein.`);
+              return;
+            }
 
             if (matchedDoc) {
               const repData = { id: matchedDoc.id, ...matchedDoc.data() };
@@ -2654,7 +2670,6 @@
               if (typeof loadRepresentativeDashboard === 'function') {
                 loadRepresentativeDashboard(repData);
               } else {
-                // Direct summary card aur appointments load karein
                 const card = document.getElementById('repSummaryCard');
                 if (card) {
                   card.innerHTML = `
@@ -2680,6 +2695,7 @@
         }, true);
       });
     })();
+
 
   </script>
 </body>
