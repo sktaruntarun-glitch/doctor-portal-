@@ -2264,7 +2264,7 @@
       loadReceptionBookings();
     };
 
-        window.renderReceptionSlotGrid = async function() {
+            window.renderReceptionSlotGrid = async function() {
       const grid = document.getElementById('recSlotGrid');
       const dateStr = document.getElementById('recBookingDate').value;
       if (!grid || !dateStr || !recDocData) return;
@@ -2278,16 +2278,33 @@
           if (b.status !== 'Cancelled') bookedTimes.add(b.time);
         });
 
-        const closedSlots = (recDocData.unavailableSlots && recDocData.unavailableSlots[dateStr]) || [];
-        const slots = typeof generateTimeSlots === 'function'
-          ? generateTimeSlots(recDocData.startTime || '9:00 AM', recDocData.endTime || '8:00 PM')
-          : [];
+        const toMins = (str) => {
+          const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+          if (!m) return null;
+          let h = parseInt(m[1], 10);
+          const min = parseInt(m[2], 10);
+          const ap = m[3].toUpperCase();
+          if (ap === 'PM' && h !== 12) h += 12;
+          if (ap === 'AM' && h === 12) h = 0;
+          return h * 60 + min;
+        };
+        const toTimeStr = (mins) => {
+          let h24 = Math.floor(mins / 60);
+          const m = mins % 60;
+          const ap = h24 >= 12 ? 'PM' : 'AM';
+          let h12 = h24 % 12;
+          if (h12 === 0) h12 = 12;
+          return `${h12}:${String(m).padStart(2, '0')} ${ap}`;
+        };
 
-        if (!slots.length) {
-          grid.innerHTML = '<span style="font-size:12px; color:#dc2626;">Slot generator function not found.</span>';
-          return;
+        const startM = toMins(recDocData.startTime) ?? 540;
+        const endM = toMins(recDocData.endTime) ?? 1200;
+        const slots = [];
+        for (let t = startM; t <= endM; t += 15) {
+          slots.push(toTimeStr(t));
         }
 
+        const closedSlots = (recDocData.unavailableSlots && recDocData.unavailableSlots[dateStr]) || [];
         grid.innerHTML = slots.map(t => {
           const isTaken = bookedTimes.has(t) || closedSlots.includes(t);
           return `<button type="button" class="slot-btn ${isTaken ? 'slot-booked' : 'slot-available'}" ${isTaken ? 'disabled' : `onclick="selectReceptionSlot('${t}')"`}>${t}</button>`;
@@ -2296,6 +2313,7 @@
         grid.innerHTML = `<span style="font-size:12px; color:#dc2626;">Error: ${err.message}</span>`;
       }
     };
+
 
 
     window.selectReceptionSlot = function(timeStr) {
