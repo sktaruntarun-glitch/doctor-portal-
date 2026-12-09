@@ -2657,43 +2657,44 @@
         card.insertAdjacentHTML('beforeend', alertHtml);
       }).observe(card, { childList: true });
     })();
-       (function enhanceAdminDashboardUI() {
+         (function enhanceAdminDashboardUI() {
       const adminDash = document.getElementById('adminDashboard');
       if (!adminDash) return;
 
       let activeAdminTab = 'doctors';
 
+      function findSectionByText(text) {
+        const candidates = Array.from(adminDash.querySelectorAll('div, section')).filter(el => {
+          if (el.id === 'adminModernNav' || el.closest('#adminModernNav')) return false;
+          const h = el.querySelector('h2, h3, h4, strong');
+          return h && h.textContent.includes(text);
+        });
+        // Sabse chhota parent box return karein jo poore section ko hold karta hai
+        return candidates.sort((a, b) => a.innerHTML.length - b.innerHTML.length)[0] || null;
+      }
+
       function applyAdminLayout() {
         if (adminDash.classList.contains('hidden')) return;
 
-        // Sections ko headings/inputs ke zariye pehchanein
-        const allCards = Array.from(adminDash.children).filter(el => el.tagName === 'DIV');
-        let summaryCard = null, doctorsSec = null, slotSec = null, apptSec = null;
+        const summaryCard = findSectionByText('Admin Commission');
+        const doctorsSec = findSectionByText('Registered Doctors');
+        const slotSec = findSectionByText('Live Slot Monitor');
+        const apptSec = findSectionByText('All Appointments');
 
-        allCards.forEach(box => {
-          const txt = box.textContent || '';
-          if (txt.includes('Admin Commission') || box.querySelector('#adminUpiInput')) summaryCard = box;
-          else if (txt.includes('Registered Doctors') || box.querySelector('#adminDocList')) doctorsSec = box;
-          else if (txt.includes('Live Slot Monitor')) slotSec = box;
-          else if (txt.includes('All Appointments') || box.querySelector('#adminBookingList')) apptSec = box;
-        });
+        if (!doctorsSec && !apptSec) return;
 
-        if (!doctorsSec || !apptSec) return;
-
-        // Summary numbers nikaalein
         const sumText = summaryCard ? summaryCard.textContent : '';
         const verifiedM = sumText.match(/Verified Bookings:\s*(\d+)/i);
         const earnedM = sumText.match(/Booking Fee Earned:\s*(₹[\d,]+)/i);
         const pendingUpiM = sumText.match(/Pending Patient UPI Verification:\s*(\d+)/i);
         const settleM = sumText.match(/Settlement UTR Pending\s*\(([^)]+)\)/i);
 
-        // Top KPI Grid + Tabs Bar banayein (agar pehle se nahi hai)
         let navWrap = document.getElementById('adminModernNav');
         if (!navWrap) {
           navWrap = document.createElement('div');
           navWrap.id = 'adminModernNav';
-          const insertTarget = summaryCard || doctorsSec;
-          adminDash.insertBefore(navWrap, insertTarget);
+          const target = summaryCard || doctorsSec;
+          target.parentNode.insertBefore(navWrap, target);
         }
 
         navWrap.innerHTML = `
@@ -2712,7 +2713,7 @@
             </div>
             <div class="admin-kpi-card" style="border-left: 3px solid #dc2626;" onclick="switchAdminTab('doctors')">
               <div class="admin-kpi-label">Settlement Pending</div>
-              <div class="admin-kpi-val" style="color:#b91c1c; font-size:14px; margin-top:5px;">${settleM ? settleM[1] : 'All Settled'}</div>
+              <div class="admin-kpi-val" style="color:#b91c1c; font-size:13px; margin-top:5px;">${settleM ? settleM[1] : 'All Settled'}</div>
             </div>
           </div>
 
@@ -2724,7 +2725,6 @@
           </div>
         `;
 
-        // Active tab ke hisab se sections dikhayein/chhupayein
         if (doctorsSec) doctorsSec.classList.toggle('admin-section-hidden', activeAdminTab !== 'doctors');
         if (apptSec) apptSec.classList.toggle('admin-section-hidden', activeAdminTab !== 'appointments');
         if (slotSec) slotSec.classList.toggle('admin-section-hidden', activeAdminTab !== 'slots');
@@ -2736,13 +2736,9 @@
         applyAdminLayout();
       };
 
-      new MutationObserver(() => applyAdminLayout()).observe(adminDash, {
-        attributes: true,
-        attributeFilter: ['class'],
-        childList: true,
-        subtree: true
-      });
+      setInterval(applyAdminLayout, 600);
     })();
+ 
   </script>
 </body>
 </html>
