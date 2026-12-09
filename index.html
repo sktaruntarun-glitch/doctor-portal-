@@ -668,14 +668,17 @@
           } catch (authErr) {
             const staffCode = password.toUpperCase();
 
-            // 1. Check Representative (Email + Soul Code)
-            const repSnap = await getDocs(query(
-              collection(db, 'representatives'),
-              where('repEmail', '==', email),
-              where('soulCode', '==', staffCode)
-            ));
-            if (!repSnap.empty) {
-              const repDoc = repSnap.docs[0];
+                       // 1. Check Representative (Email + Soul Code ya Mobile)
+            const allRepsSnap = await getDocs(collection(db, 'representatives'));
+            const repDoc = allRepsSnap.docs.find(d => {
+              const r = d.data();
+              const rEmail = (r.repEmail || r.email || '').trim().toLowerCase();
+              const rCode = (r.soulCode || '').trim().toUpperCase();
+              const rPhone = (r.repPhone || r.phone || '').trim();
+              return rEmail === email && (staffCode === rCode || password === rPhone);
+            });
+
+            if (repDoc) {
               const repData = repDoc.data();
               if (!repData.approved) return (msg.innerText = 'Your Representative Soul Code is pending Admin Approval.');
               localStorage.setItem('mc_staff_session', JSON.stringify({ role: 'representative', id: repDoc.id, name: repData.repName, ...repData }));
@@ -683,6 +686,7 @@
               loadStaffSession();
               return;
             }
+
 
             // 2. Check Receptionist (Email + Reception Code)
             const recSnap = await getDocs(query(
@@ -2600,103 +2604,6 @@
         card.insertAdjacentHTML('beforeend', alertHtml);
       }).observe(card, { childList: true });
     })();
-           (function enableRepEmailLogin() {
-      const loginBtns = Array.from(document.querySelectorAll('button')).filter(
-        b => b.textContent.trim().toLowerCase() === 'login'
-      );
-      if (!loginBtns.length) return;
-
-      let bypassRepCheck = false;
-
-      loginBtns.forEach(loginBtn => {
-        loginBtn.addEventListener('click', async function(e) {
-          if (bypassRepCheck) {
-            bypassRepCheck = false;
-            return;
-          }
-
-          // Bada Login submit button hi pakdein (upar wala tab nahi)
-          if (loginBtn.offsetWidth < 120) return;
-
-          const scope = document.getElementById('authSection') || document;
-          const emailInput = scope.querySelector('#loginEmail, input[type="email"], input[placeholder*="Email" i]');
-          const passInput = scope.querySelector('#loginPassword, input[type="password"]');
-          const emailVal = (emailInput?.value || '').trim().toLowerCase();
-          const passVal = (passInput?.value || '').trim();
-
-          if (!emailVal || !passVal) return;
-
-          e.preventDefault();
-          e.stopImmediatePropagation();
-
-          try {
-            const repSnap = await getDocs(collection(db, 'representatives'));
-            let matchedDoc = null;
-            let codeOnlyMatch = null;
-
-            repSnap.forEach(d => {
-              const r = d.data();
-              const rEmail = (r.repEmail || r.email || '').trim().toLowerCase();
-              const rCode = (r.soulCode || '').trim().toUpperCase();
-              const rPhone = (r.repPhone || r.phone || '').trim();
-              const passMatch = (passVal.toUpperCase() === rCode || passVal === rPhone);
-
-              if (rEmail === emailVal && passMatch) {
-                matchedDoc = d;
-              } else if (passVal.toUpperCase() === rCode && rCode) {
-                codeOnlyMatch = r;
-              }
-            });
-
-            if (!matchedDoc && codeOnlyMatch) {
-              alert(`Soul Code (${codeOnlyMatch.soulCode}) mil gaya, lekin iska registered Email "${codeOnlyMatch.repEmail || 'Not Set'}" hai. Wahi Email daal kar login karein.`);
-              return;
-            }
-
-            if (matchedDoc) {
-              const repData = { id: matchedDoc.id, ...matchedDoc.data() };
-              if (!repData.approved) {
-                alert('Aapka Representative account abhi Admin approval ke liye pending hai.');
-                return;
-              }
-
-              window.currentUserData = { role: 'representative', name: repData.repName, ...repData };
-              localStorage.setItem('mc_staff_session', JSON.stringify(window.currentUserData));
-
-              document.querySelectorAll('#authSection, #doctorDashboard, #patientDashboard, #receptionistDashboard, #adminDashboard').forEach(el => el.classList.add('hidden'));
-              const repDash = document.getElementById('representativeDashboard');
-              if (repDash) repDash.classList.remove('hidden');
-
-              if (typeof loadRepresentativeDashboard === 'function') {
-                loadRepresentativeDashboard(repData);
-              } else {
-                const card = document.getElementById('repSummaryCard');
-                if (card) {
-                  card.innerHTML = `
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                      <div>
-                        <strong style="font-size:15px; color:#1e3a8a;">${repData.repName}</strong>
-                        <div style="font-size:12px; color:#475569;">Soul Code: <b>${repData.soulCode}</b> • Mobile: ${repData.repPhone}</div>
-                      </div>
-                      <button type="button" class="btn-danger" style="width:auto; padding:6px 10px; font-size:12px; margin:0;" onclick="localStorage.removeItem('mc_staff_session'); location.reload();">Logout</button>
-                    </div>`;
-                }
-              }
-              return;
-            }
-          } catch (err) {
-            alert('Error: ' + err.message);
-            return;
-          }
-
-          // Representative match nahi hua toh normal Doctor/Patient login chalayein
-          bypassRepCheck = true;
-          loginBtn.click();
-        }, true);
-      });
-    })();
-
-
   </script>
 </body>
 </html>
