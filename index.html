@@ -2737,6 +2737,49 @@
 
       setInterval(applyAdminLayout, 500);
     })();
+        (function protectUnpaidRepresentatives() {
+      function lockRepRemoveButtons() {
+        const repTab = document.getElementById('doctorDashboard');
+        if (!repTab || repTab.classList.contains('hidden')) return;
+
+        // Har Representative card ko check karein
+        const cards = Array.from(repTab.querySelectorAll('div')).filter(div =>
+          div.textContent.includes('Soul Code:') && div.textContent.includes('Payable:')
+        );
+
+        cards.forEach(card => {
+          const payableMatch = card.textContent.match(/Payable:\s*₹\s*(\d+)/i);
+          const unpaidMatch = card.textContent.match(/Unpaid Bookings:\s*(\d+)/i);
+          const payableAmt = payableMatch ? Number(payableMatch[1]) : 0;
+          const unpaidCount = unpaidMatch ? Number(unpaidMatch[1]) : 0;
+
+          const removeBtn = Array.from(card.querySelectorAll('button')).find(
+            b => b.textContent.trim().toLowerCase() === 'remove'
+          );
+
+          if (removeBtn && (payableAmt > 0 || unpaidCount > 0)) {
+            removeBtn.disabled = true;
+            removeBtn.style.opacity = '0.5';
+            removeBtn.style.cursor = 'not-allowed';
+            removeBtn.style.background = '#94a3b8';
+            removeBtn.textContent = `Locked (₹${payableAmt} Due)`;
+            removeBtn.title = 'Pehle pending commission pay aur settle karein, tabhi remove kar sakte hain.';
+
+            // Click ko poori tarah block karein
+            removeBtn.onclick = function(e) {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              alert(`Is Representative ka ₹${payableAmt} commission (${unpaidCount} booking) abhi pending hai. Pehle payment aur UTR settlement poora karein, tabhi remove kar sakte hain.`);
+              return false;
+            };
+          }
+        });
+      }
+
+      // Page load aur har update par check chalayein
+      setInterval(lockRepRemoveButtons, 500);
+    })();
+
   </script>
 </body>
 </html>
