@@ -3024,9 +3024,13 @@
         });
       }
 
-      // 2. Patient Booking Modal & Receptionist Booking Form mein Dynamic Fields render karein
+          // 2. Patient Booking Modal & Receptionist Booking Form mein Dynamic Fields render karein
       function renderDynamicBookingInputs() {
         document.querySelectorAll('form, div').forEach(container => {
+          // Admin aur Doctor dashboard par yeh booking inputs kabhi na lagayein
+          if (container.closest('#adminDashboard') || container.closest('#doctorDashboard')) return;
+          if (container.children.length > 15) return;
+
           const txt = container.textContent || '';
           const isBookingBox = txt.includes('Confirm Booking') || txt.includes('Walk-in Booking') || txt.includes('Book Appointment');
           if (!isBookingBox) return;
@@ -3074,6 +3078,7 @@
             `).join('');
         });
       }
+
 
       // 3. Receptionist Dashboard par Alphanumeric Password check (Add Receptionist form ke liye)
       function enhanceReceptionistForm() {
