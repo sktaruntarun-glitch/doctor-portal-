@@ -2779,6 +2779,147 @@
       // Page load aur har update par check chalayein
       setInterval(lockRepRemoveButtons, 500);
     })();
+    // =========================================================================
+    // MODULE 1: ALPHANUMERIC PASSWORDS, REP/PATIENT ADDRESS & ONE-CLICK CALLS
+    // =========================================================================
+    (function setupSecurityAddressAndCalls() {
+      // 1. Alphanumeric password validator (Letters + Numbers required, min 6 chars)
+      window.isValidAlphaNumPass = function(pass) {
+        return typeof pass === 'string' && pass.length >= 6 && /[a-zA-Z]/.test(pass) && /[0-9]/.test(pass);
+      };
+
+      // 2. One-click Call link helper
+      function createCallLink(phone, label) {
+        const clean = String(phone || '').replace(/[^\d+]/g, '');
+        if (clean.length < 10) return null;
+        const a = document.createElement('a');
+        a.href = `tel:${clean}`;
+        a.className = 'med-call-btn';
+        a.textContent = label || `📞 Call`;
+        a.style.cssText = 'display:inline-flex;align-items:center;gap:4px;background:#0f766e;color:#fff;padding:3px 9px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;margin-left:6px;vertical-align:middle;';
+        return a;
+      }
+
+      // 3. Forms mein Address aur Alphanumeric Password fields inject karein
+      function enhanceForms() {
+        // A. Auth / Registration Password check
+        const authForm = document.getElementById('authForm');
+        if (authForm && !authForm.dataset.alphaBound) {
+          authForm.dataset.alphaBound = '1';
+          authForm.addEventListener('submit', function(e) {
+            const title = (document.getElementById('authTitle')?.textContent || '').toLowerCase();
+            if (title.includes('register') || title.includes('sign up')) {
+              const passVal = document.getElementById('authPass')?.value || '';
+              if (!window.isValidAlphaNumPass(passVal)) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                alert('Security Rule: Password kam se kam 6 aksharon ka Alphanumeric hona chahiye (jaise: Tarun123).');
+              }
+            }
+          }, true);
+        }
+
+        // B. Add Representative / Receptionist Modal mein Password + Address jodein
+        document.querySelectorAll('form, div').forEach(box => {
+          const text = box.textContent || '';
+          // Representative form detect karein
+          if (text.includes('Add New Representative') && !box.dataset.repEnhanced) {
+            const upiInput = Array.from(box.querySelectorAll('input')).find(i => (i.placeholder || '').toLowerCase().includes('upi'));
+            if (upiInput && !box.querySelector('#repCustomPass')) {
+              box.dataset.repEnhanced = '1';
+              const extraWrap = document.createElement('div');
+              extraWrap.style.cssText = 'margin-top:8px;display:flex;flex-direction:column;gap:8px;';
+              extraWrap.innerHTML = `
+                <input id="repCustomAddr" type="text" placeholder="Representative Full Address (Village/Colony, City, Pin) *" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;" required />
+                <input id="repCustomPass" type="text" placeholder="Set Representative Login Password (Alphanumeric, e.g. Rep2026) *" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;" required />
+                <div style="font-size:11px;color:#b45309;">Note: Yeh password sirf Representative ke login ke liye set hoga aur save hone ke baad kisi ko nahi dikhega.</div>
+              `;
+              upiInput.parentElement.insertBefore(extraWrap, upiInput.nextSibling);
+            }
+          }
+
+          // Patient Booking form mein Address field jodein
+          if ((text.includes('Book Appointment') || text.includes('Confirm Booking')) && !box.dataset.patAddrAdded) {
+            const phoneInp = Array.from(box.querySelectorAll('input')).find(i =>
+              (i.placeholder || '').toLowerCase().includes('phone') || (i.placeholder || '').toLowerCase().includes('mobile')
+            );
+            if (phoneInp && !box.querySelector('#patientBookingAddress')) {
+              box.dataset.patAddrAdded = '1';
+              const addrInp = document.createElement('input');
+              addrInp.id = 'patientBookingAddress';
+              addrInp.type = 'text';
+              addrInp.placeholder = 'Patient Full Address (Village/Mohalla, City) *';
+              addrInp.style.cssText = 'width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;margin-top:8px;';
+              phoneInp.parentElement.insertBefore(addrInp, phoneInp.nextSibling);
+            }
+          }
+        });
+      }
+
+      // 4. Dashboards par Role-Based Call Buttons lagayein
+      function injectRoleCallButtons() {
+        const isAdmin = !document.getElementById('adminDashboard')?.classList.contains('hidden');
+        const isDoctor = !document.getElementById('doctorDashboard')?.classList.contains('hidden');
+        const isRecep = !document.getElementById('receptionistDashboard')?.classList.contains('hidden');
+
+        if (!isAdmin && !isDoctor && !isRecep) return;
+
+        const activeDash = isAdmin ? document.getElementById('adminDashboard') :
+                           isDoctor ? document.getElementById('doctorDashboard') :
+                                      document.getElementById('receptionistDashboard');
+
+        // Har card/row jisme 10-digit mobile number dikh raha hai, wahan role ke hisab se Call button lagayein
+        const blocks = activeDash.querySelectorAll('div, li, tr');
+        blocks.forEach(el => {
+          if (el.children.length > 8 || el.querySelector('.med-call-btn')) return;
+          const txt = el.textContent || '';
+          const phoneMatch = txt.match(/(?:\+91[\-\s]?)?([6-9]\d{9}|5\d{9}|1{10})/);
+          if (!phoneMatch) return;
+
+          const phone = phoneMatch[1];
+          // Receptionist ke dashboard par sirf Patient ke cards par Call button lagayein
+          if (isRecep && (txt.includes('Doctor') || txt.includes('Soul Code'))) return;
+
+          // Target line dhoondhein jahan phone number ya naam likha hai
+          const targetSpan = Array.from(el.querySelectorAll('span, div, p, strong, b')).find(
+            node => node.children.length === 0 && node.textContent.includes(phone)
+          );
+          if (targetSpan && !targetSpan.parentElement.querySelector('.med-call-btn')) {
+            const btn = createCallLink(phone, '📞 Call');
+            if (btn) targetSpan.parentElement.appendChild(btn);
+          }
+        });
+      }
+
+      setInterval(() => {
+        enhanceForms();
+        injectRoleCallButtons();
+      }, 600);
+    })();
+    // =========================================================================
+    // ADMIN CLEANUP: REMOVE COMPLETE & RESCHEDULE BUTTONS FROM ADMIN DASHBOARD
+    // =========================================================================
+    (function cleanAdminAppointmentButtons() {
+      function hideClinicActionsOnAdmin() {
+        const adminDash = document.getElementById('adminDashboard');
+        if (!adminDash || adminDash.classList.contains('hidden')) return;
+
+        adminDash.querySelectorAll('button').forEach(btn => {
+          const label = (btn.textContent || '').trim().toLowerCase();
+          if (
+            label === 'complete' ||
+            label === 'completed' ||
+            label === 'mark complete' ||
+            label === 'reschedule' ||
+            label.includes('reschedule')
+          ) {
+            btn.style.display = 'none';
+          }
+        });
+      }
+
+      setInterval(hideClinicActionsOnAdmin, 400);
+    })();
 
   </script>
 </body>
