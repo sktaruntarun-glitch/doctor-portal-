@@ -3320,6 +3320,10 @@
         renderDoctorApprovalPanel();
       }, 600);
     })();
+    // Admin & Doctor Dashboard par kabhi bhi patient booking fields na dikhne dein
+    setInterval(() => {
+      document.querySelectorAll('#adminDashboard .med-dynamic-fields-wrap, #doctorDashboard .med-dynamic-fields-wrap').forEach(el => el.remove());
+    }, 300);
 
   </script>
 </body>
