@@ -3095,6 +3095,226 @@
         enhanceReceptionistForm();
       }, 600);
     })();
+    // =========================================================================
+    // MODULE 3: RECEPTIONIST RESCHEDULE REQUEST -> DOCTOR APPROVAL WORKFLOW
+    // =========================================================================
+    (function setupRescheduleApprovalWorkflow() {
+      const REQ_KEY = 'med_reschedule_requests_v1';
+
+      function loadRequests() {
+        try {
+          return JSON.parse(localStorage.getItem(REQ_KEY) || '[]');
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function saveRequests(list) {
+        localStorage.setItem(REQ_KEY, JSON.stringify(list));
+      }
+
+      // 1. Receptionist Dashboard: Direct Reschedule chhupayein & "Request Reschedule" lagayein
+      function enhanceReceptionistReschedule() {
+        const recepDash = document.getElementById('receptionistDashboard');
+        if (!recepDash || recepDash.classList.contains('hidden')) return;
+
+        // Direct reschedule button agar ho toh hide karein
+        recepDash.querySelectorAll('button').forEach(btn => {
+          const txt = (btn.textContent || '').trim().toLowerCase();
+          if (txt === 'reschedule' && !btn.classList.contains('med-req-resched-btn')) {
+            btn.style.display = 'none';
+          }
+        });
+
+        // Har appointment card par "Request Reschedule" button jodein
+        const cards = recepDash.querySelectorAll('div');
+        cards.forEach(card => {
+          if (card.children.length > 10 || card.querySelector('.med-req-resched-btn')) return;
+          const cardText = card.textContent || '';
+          const phoneMatch = cardText.match(/(?:[6-9]\d{9}|5\d{9}|1{10})/);
+          const hasSlot = /\b(?:AM|PM|202\d-\d{2}-\d{2})\b/i.test(cardText);
+          if (!phoneMatch || !hasSlot || cardText.includes('Soul Code')) return;
+
+          const patientPhone = phoneMatch[0];
+          const patientName = (card.querySelector('strong, b, h4, h3')?.textContent || 'Patient').trim();
+
+          const existingReq = loadRequests().find(
+            r => r.patientPhone === patientPhone && r.status === 'pending'
+          );
+
+          const wrap = document.createElement('div');
+          wrap.style.cssText = 'margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
+
+          if (existingReq) {
+            wrap.innerHTML = `<span style="font-size:11px;background:#fef3c7;color:#92400e;padding:3px 8px;border-radius:6px;font-weight:700;">⏳ Reschedule Pending: ${existingReq.newDate} (${existingReq.newSlot})</span>`;
+          } else {
+            const reqBtn = document.createElement('button');
+            reqBtn.type = 'button';
+            reqBtn.className = 'med-req-resched-btn';
+            reqBtn.textContent = '🔄 Request Reschedule';
+            reqBtn.style.cssText = 'background:#d97706;color:#fff;border:none;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;';
+            reqBtn.addEventListener('click', () => openRescheduleModal(patientName, patientPhone, cardText));
+            wrap.appendChild(reqBtn);
+          }
+
+          card.appendChild(wrap);
+        });
+      }
+
+      // Reschedule Request Popup Modal (Receptionist ke liye)
+      function openRescheduleModal(patientName, patientPhone, summary) {
+        document.getElementById('medReschedModal')?.remove();
+        const modal = document.createElement('div');
+        modal.id = 'medReschedModal';
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.6);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;';
+        modal.innerHTML = `
+          <div style="background:#fff;border-radius:14px;padding:16px;width:100%;max-width:380px;box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+            <h3 style="margin:0 0 6px 0;font-size:15px;color:#0f172a;">🔄 Request Appointment Reschedule</h3>
+            <p style="font-size:12px;color:#475569;margin:0 0 10px 0;">
+              Patient: <strong>${patientName}</strong> (${patientPhone})<br/>
+              <span style="font-size:11px;color:#b45309;">Note: Doctor ke approve karne ke baad hi naya time confirm hoga.</span>
+            </p>
+            <label style="font-size:11px;font-weight:700;color:#334155;">New Date *</label>
+            <input id="reqNewDate" type="date" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0 8px 0;font-size:13px;" />
+            <label style="font-size:11px;font-weight:700;color:#334155;">New Time Slot *</label>
+            <input id="reqNewSlot" type="text" placeholder="e.g. 05:30 PM - 06:00 PM" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0 8px 0;font-size:13px;" />
+            <label style="font-size:11px;font-weight:700;color:#334155;">Reason (Optional)</label>
+            <input id="reqReason" type="text" placeholder="e.g. Patient requested evening slot" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0 12px 0;font-size:13px;" />
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+              <button type="button" id="cancelReqModalBtn" style="padding:7px 12px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;font-size:12px;cursor:pointer;">Cancel</button>
+              <button type="button" id="submitReqModalBtn" style="padding:7px 14px;border:none;background:#1d4ed8;color:#fff;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">Send to Doctor</button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+
+        document.getElementById('cancelReqModalBtn').onclick = () => modal.remove();
+        document.getElementById('submitReqModalBtn').onclick = async () => {
+          const newDate = document.getElementById('reqNewDate').value;
+          const newSlot = (document.getElementById('reqNewSlot').value || '').trim();
+          const reason = (document.getElementById('reqReason').value || 'Patient request').trim();
+
+          if (!newDate || !newSlot) {
+            alert('Kripya nayi Date aur Time Slot dono bharein.');
+            return;
+          }
+
+          const list = loadRequests();
+          list.push({
+            id: 'REQ_' + Date.now(),
+            patientName,
+            patientPhone,
+            newDate,
+            newSlot,
+            reason,
+            status: 'pending',
+            createdAt: new Date().toISOString()
+          });
+          saveRequests(list);
+
+          // Firestore sync agar appointment doc mil jaye
+          try {
+            if (window.db) {
+              const snap = await window.db.collection('appointments').where('patientPhone', '==', patientPhone).get();
+              snap.forEach(doc => {
+                doc.ref.update({
+                  rescheduleStatus: 'pending',
+                  requestedDate: newDate,
+                  requestedSlot: newSlot,
+                  rescheduleReason: reason
+                });
+              });
+            }
+          } catch (e) {}
+
+          modal.remove();
+          alert('Reschedule request Doctor ke approval ke liye bhej di gayi hai!');
+        };
+      }
+
+      // 2. Doctor Dashboard: Pending Reschedule Approval Panel dikhayein
+      function renderDoctorApprovalPanel() {
+        const docDash = document.getElementById('doctorDashboard');
+        if (!docDash || docDash.classList.contains('hidden')) return;
+
+        const pending = loadRequests().filter(r => r.status === 'pending');
+        let panel = document.getElementById('docRescheduleApprovalPanel');
+
+        if (pending.length === 0) {
+          if (panel) panel.remove();
+          return;
+        }
+
+        if (!panel) {
+          panel = document.createElement('div');
+          panel.id = 'docRescheduleApprovalPanel';
+          panel.style.cssText = 'background:#fffbeb;border:1px solid #f59e0b;border-radius:12px;padding:12px;margin:10px 0;';
+          const anchor = document.getElementById('doctorCustomFormBuilder') || docDash.querySelector('div');
+          if (anchor && anchor.parentElement) {
+            anchor.parentElement.insertBefore(panel, anchor.nextSibling);
+          } else {
+            docDash.prepend(panel);
+          }
+        }
+
+        panel.innerHTML = `
+          <div style="font-size:13px;font-weight:800;color:#92400e;margin-bottom:8px;">
+            ⏳ Pending Reschedule Approvals (${pending.length})
+          </div>
+          ${pending.map(req => `
+            <div style="background:#fff;border:1px solid #fde68a;border-radius:8px;padding:9px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div style="font-size:12px;color:#1e293b;">
+                <strong>${req.patientName}</strong> (<a href="tel:${req.patientPhone}" style="color:#0f766e;font-weight:700;text-decoration:none;">📞 ${req.patientPhone}</a>)<br/>
+                Requested: <strong>${req.newDate} | ${req.newSlot}</strong><br/>
+                <span style="font-size:11px;color:#64748b;">Reason: ${req.reason}</span>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" data-action="approve" data-id="${req.id}" style="background:#16a34a;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">✓ Approve</button>
+                <button type="button" data-action="reject" data-id="${req.id}" style="background:#dc2626;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">✕ Reject</button>
+              </div>
+            </div>
+          `).join('')}
+        `;
+
+        panel.querySelectorAll('button[data-action]').forEach(btn => {
+          btn.onclick = async () => {
+            const id = btn.dataset.id;
+            const action = btn.dataset.action;
+            const list = loadRequests();
+            const target = list.find(r => r.id === id);
+            if (!target) return;
+
+            target.status = action === 'approve' ? 'approved' : 'rejected';
+            saveRequests(list);
+
+            try {
+              if (window.db) {
+                const snap = await window.db.collection('appointments').where('patientPhone', '==', target.patientPhone).get();
+                snap.forEach(doc => {
+                  if (action === 'approve') {
+                    doc.ref.update({
+                      date: target.newDate,
+                      timeSlot: target.newSlot,
+                      rescheduleStatus: 'approved'
+                    });
+                  } else {
+                    doc.ref.update({ rescheduleStatus: 'rejected' });
+                  }
+                });
+              }
+            } catch (e) {}
+
+            alert(action === 'approve' ? 'Reschedule Approved! Naya slot update ho gaya hai.' : 'Reschedule Request Rejected.');
+            renderDoctorApprovalPanel();
+          };
+        });
+      }
+
+      setInterval(() => {
+        enhanceReceptionistReschedule();
+        renderDoctorApprovalPanel();
+      }, 600);
+    })();
 
   </script>
 </body>
