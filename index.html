@@ -2857,6 +2857,7 @@
       }
 
       // 4. Dashboards par Role-Based Call Buttons lagayein
+            // 4. Likhe hue Phone Number ko hi direct Clickable Call Link banayein (No Extra Button)
       function injectRoleCallButtons() {
         const isAdmin = !document.getElementById('adminDashboard')?.classList.contains('hidden');
         const isDoctor = !document.getElementById('doctorDashboard')?.classList.contains('hidden');
@@ -2868,28 +2869,28 @@
                            isDoctor ? document.getElementById('doctorDashboard') :
                                       document.getElementById('receptionistDashboard');
 
-        // Har card/row jisme 10-digit mobile number dikh raha hai, wahan role ke hisab se Call button lagayein
-        const blocks = activeDash.querySelectorAll('div, li, tr');
-        blocks.forEach(el => {
-          if (el.children.length > 8 || el.querySelector('.med-call-btn')) return;
-          const txt = el.textContent || '';
-          const phoneMatch = txt.match(/(?:\+91[\-\s]?)?([6-9]\d{9}|5\d{9}|1{10})/);
+        const leafNodes = activeDash.querySelectorAll('span, p, div, strong, b, small');
+        leafNodes.forEach(node => {
+          if (node.children.length > 0 || node.dataset.callLinked) return;
+          const txt = node.textContent || '';
+          const phoneMatch = txt.match(/(?:📞\s*)?((?:\+91[\-\s]?)?(?:[6-9]\d{9}|5\d{9}|1{10}))/);
           if (!phoneMatch) return;
 
-          const phone = phoneMatch[1];
-          // Receptionist ke dashboard par sirf Patient ke cards par Call button lagayein
-          if (isRecep && (txt.includes('Doctor') || txt.includes('Soul Code'))) return;
+          const rawMatch = phoneMatch[0];
+          const cleanPhone = phoneMatch[1].replace(/[^\d+]/g, '');
+          const cardText = (node.closest('div')?.textContent || '');
 
-          // Target line dhoondhein jahan phone number ya naam likha hai
-          const targetSpan = Array.from(el.querySelectorAll('span, div, p, strong, b')).find(
-            node => node.children.length === 0 && node.textContent.includes(phone)
+          // Receptionist dashboard par sirf Patient ke number ko clickable banayein
+          if (isRecep && (cardText.includes('Doctor') || cardText.includes('Soul Code'))) return;
+
+          node.dataset.callLinked = '1';
+          node.innerHTML = node.innerHTML.replace(
+            rawMatch,
+            `<a href="tel:${cleanPhone}" style="display:inline-flex;align-items:center;gap:4px;background:#0f766e;color:#fff;padding:2px 8px;border-radius:6px;font-weight:700;text-decoration:none;">📞 ${phoneMatch[1]}</a>`
           );
-          if (targetSpan && !targetSpan.parentElement.querySelector('.med-call-btn')) {
-            const btn = createCallLink(phone, '📞 Call');
-            if (btn) targetSpan.parentElement.appendChild(btn);
-          }
         });
       }
+
 
       setInterval(() => {
         enhanceForms();
