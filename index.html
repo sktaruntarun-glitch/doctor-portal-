@@ -806,6 +806,47 @@ window.getDocs = getDocs;
         const rdt = document.getElementById('recBookingDate');
         if (rdt && !rdt.value) rdt.value = todayStr();
         if (typeof loadReceptionistDashboard === 'function') loadReceptionistDashboard();
+          (async function injectRecCustomFieldsDirect() {
+    try {
+      const slotEl = document.getElementById('recDynamicFieldsSlot');
+      const probEl = document.getElementById('recPatientProblem');
+      if (!slotEl && !probEl) return;
+
+      const docSnap = await getDocs(collection(db, 'doctors'));
+      let fields = [];
+      docSnap.forEach(d => {
+        const data = d.data();
+        const isMyDoc = (typeof currentUserData !== 'undefined' && currentUserData && currentUserData.doctorId === d.id) || docSnap.size === 1;
+        if (isMyDoc || !fields.length) {
+          if (Array.isArray(data.customBookingFields) && data.customBookingFields.length) {
+            fields = data.customBookingFields;
+          } else if (typeof data.customFieldsRaw === 'string' && data.customFieldsRaw.trim()) {
+            fields = data.customFieldsRaw.split(',').map(x => x.trim()).filter(Boolean);
+          }
+        }
+      });
+
+      if (!fields.length) return;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'med-custom-booking-fields';
+      wrap.style.cssText = 'background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:10px;margin:8px 0;text-align:left;';
+      wrap.innerHTML = '<div style="font-size:12px;font-weight:700;color:#0369a1;margin-bottom:6px;">Clinic / Lab / Scan Specific Details</div>' +
+        fields.map((f, i) => `<input type="text" class="med-dyn-field-input" data-field-label="${f}" placeholder="${f}" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;margin-bottom:${i === fields.length - 1 ? '0' : '6px'};box-sizing:border-box;background:#fff;" />`).join('');
+
+      if (slotEl) {
+        slotEl.innerHTML = '';
+        slotEl.appendChild(wrap);
+      } else if (probEl && probEl.parentElement) {
+        const old = probEl.parentElement.querySelector('.med-custom-booking-fields');
+        if (old) old.remove();
+        probEl.parentElement.insertBefore(wrap, probEl);
+      }
+    } catch (e) {
+      console.warn('Rec custom fields direct error:', e);
+    }
+  })();
+
       }
       return true;
     };
