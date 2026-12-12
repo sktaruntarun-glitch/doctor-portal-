@@ -2326,7 +2326,8 @@ window.getDocs = getDocs;
       sumBox.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <strong style="font-size:15px; color:#1e3a8a;">Soul Code: ${s.soulCode}</strong>
-          <span class="badge badge-approved">Dr. ${s.doctorName || ''}</span>
+          <span class="badge badge-approved">${(s.doctorName || '').replace(/^dr\.?\s*/i, 'Dr. ')}</span>
+
         </div>
         <div style="margin-top:8px; font-size:13px; display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <div style="background:#fff; padding:8px; border-radius:8px;">Total Referrals: <b>${totalCount}</b></div>
