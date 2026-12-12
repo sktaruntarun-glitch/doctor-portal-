@@ -3337,6 +3337,27 @@ window.setDoc = setDoc;
     // MODULE 4: STEALTH PUBLIC LOGIN & AUTO-EMAIL STAFF ONBOARDING ON APPROVAL
     // =========================================================================
     (function setupStealthLoginAndAutoStaffInvite() {
+      // Helper: Get currently logged-in Admin's email so we NEVER accidentally email the Admin
+      function getAdminEmail() {
+        return (window.auth && window.auth.currentUser && window.auth.currentUser.email)
+          ? window.auth.currentUser.email.trim().toLowerCase()
+          : '';
+      }
+
+      // Helper: Extract ONLY the Representative's email (strictly excluding Admin's email)
+      function extractTargetRepEmail(text) {
+        if (!text) return null;
+        const adminEmail = getAdminEmail();
+        const matches = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || [];
+        for (const raw of matches) {
+          const clean = raw.trim().toLowerCase();
+          if (clean && clean !== adminEmail && !clean.endsWith('@mediconnect.local')) {
+            return clean;
+          }
+        }
+        return null;
+      }
+
       // 1. Keep Public Login/Register Dropdown strictly Patient & Doctor (Zero Staff Exposure)
       function enforceCleanPublicLogin() {
         document.querySelectorAll('.med-staff-act-wrap').forEach(el => el.remove());
@@ -3398,35 +3419,43 @@ window.setDoc = setDoc;
           });
         }
 
-        // Inject "Resend Setup Mail" button on Admin Representative cards if email exists
+        // Inject "Send Password Link" button ONLY on individual Representative cards inside Admin Dashboard
         const adminDash = document.getElementById('adminDashboard');
         if (adminDash) {
-          adminDash.querySelectorAll('div').forEach(card => {
-            if (card.children.length > 10 || card.querySelector('.med-resend-invite-btn')) return;
-            const txt = card.textContent || '';
-            if (txt.includes('Clinic Fee:') || txt.includes('Soul Program:')) return;
-            const emailMatch = txt.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-            const hasRepIndicator = txt.includes('Soul') || txt.includes('Rep') || txt.includes('Approve') || txt.includes('Approved');
-            if (!emailMatch || !hasRepIndicator) return;
+          adminDash.querySelectorAll('button').forEach(btn => {
+            const label = (btn.textContent || '').trim();
+            if (label !== 'Approve' && label !== 'Unapprove' && label !== 'Reject') return;
 
-            const btnRow = card.querySelector('button')?.parentElement;
-            if (!btnRow) return;
+            // Find the immediate item card (not the whole dashboard)
+            const itemCard = btn.parentElement?.parentElement;
+            if (!itemCard || itemCard.id === 'adminDashboard' || itemCard.querySelector('.med-resend-invite-btn')) return;
+
+            const txt = itemCard.textContent || '';
+            // Skip Doctor cards
+            if (txt.includes('Clinic Fee:') || txt.includes('Soul Program:') || txt.includes('DHMS') || txt.includes('MBBS')) return;
+
+            const repEmail = extractTargetRepEmail(txt);
+            if (!repEmail) return;
 
             const resendBtn = document.createElement('button');
             resendBtn.type = 'button';
             resendBtn.className = 'med-resend-invite-btn';
             resendBtn.textContent = 'Send Password Link';
-            resendBtn.style.cssText = 'background:#0284c7;color:#fff;border:none;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;margin-left:4px;';
-            resendBtn.onclick = () => provisionAndEmailStaff(emailMatch[0].trim().toLowerCase(), 'representative');
-            btnRow.appendChild(resendBtn);
+            resendBtn.style.cssText = 'background:#0284c7;color:#fff;border:none;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;margin-left:6px;';
+            resendBtn.onclick = (ev) => {
+              ev.stopPropagation();
+              provisionAndEmailStaff(repEmail, 'representative');
+            };
+            btn.parentElement.appendChild(resendBtn);
           });
         }
       }
 
       // 2. Provision Firebase Auth Account (Secondary App) & Send Official Password Setup Email
       async function provisionAndEmailStaff(staffEmail, role) {
-        if (!staffEmail || !staffEmail.includes('@')) {
-          alert('No valid Email ID found for this Representative. Please ensure an Email ID was entered when adding the Representative.');
+        const adminEmail = getAdminEmail();
+        if (!staffEmail || !staffEmail.includes('@') || staffEmail === adminEmail) {
+          alert('Cannot send password email: No valid Representative Email ID found (Admin email is excluded).');
           return;
         }
 
@@ -3462,14 +3491,14 @@ window.setDoc = setDoc;
           }
 
           await window.sendPasswordResetEmail(secondaryAuth, staffEmail);
-          alert(`Password setup email sent to ${staffEmail}! Please ask the Representative to check their Inbox (and Spam folder) to set their password.`);
+          alert(`Success! Password setup link has been sent to Representative email: ${staffEmail}`);
         } catch (err) {
           console.error('Staff invite error:', err);
           alert('Could not send password email: ' + (err.message || 'Please check Firebase Auth settings.'));
         }
       }
 
-      // 3. Intercept Admin "Approve" Click -> Lookup Email from Card OR Firestore
+      // 3. Intercept Admin "Approve" Click -> Lookup Representative Email from Immediate Card OR Firestore
       document.addEventListener('click', async function (e) {
         const btn = e.target.closest('button');
         if (!btn) return;
@@ -3479,30 +3508,30 @@ window.setDoc = setDoc;
         const adminDash = btn.closest('#adminDashboard');
         if (!adminDash) return;
 
-        const card = btn.closest('div[style*="border"], .card, li') || btn.parentElement?.parentElement;
-        if (!card) return;
+        const itemCard = btn.parentElement?.parentElement;
+        if (!itemCard || itemCard.id === 'adminDashboard') return;
 
-        const cardText = card.textContent || '';
+        const cardText = itemCard.textContent || '';
         // Skip Doctor approval cards
-        if (cardText.includes('Clinic Fee:') || cardText.includes('Soul Program:')) return;
+        if (cardText.includes('Clinic Fee:') || cardText.includes('Soul Program:') || cardText.includes('DHMS') || cardText.includes('MBBS')) return;
 
         if (btn.dataset.inviteSent === '1') return;
         btn.dataset.inviteSent = '1';
 
-        // Try extracting email directly from card text first
-        let repEmail = null;
-        const emailMatch = cardText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-        if (emailMatch) {
-          repEmail = emailMatch[0].trim().toLowerCase();
-        } else {
-          // Fallback: Extract 10-digit mobile from card text and look up email in Firestore 'representatives'
+        let repEmail = extractTargetRepEmail(cardText);
+
+        // Fallback: Extract 10-digit mobile from this specific card and look up email in Firestore 'representatives'
+        if (!repEmail) {
           const phoneMatch = cardText.match(/\b[6-9]\d{9}\b/);
           if (phoneMatch && window.db && window.collection && window.query && window.where && window.getDocs) {
             try {
               const q = window.query(window.collection(window.db, 'representatives'), window.where('phone', '==', phoneMatch[0]));
               const snap = await window.getDocs(q);
               if (!snap.empty) {
-                repEmail = (snap.docs[0].data().email || '').trim().toLowerCase();
+                const dbEmail = (snap.docs[0].data().email || '').trim().toLowerCase();
+                if (dbEmail && dbEmail !== getAdminEmail()) {
+                  repEmail = dbEmail;
+                }
               }
             } catch (lookupErr) {
               console.warn('Firestore rep lookup failed:', lookupErr);
@@ -3511,7 +3540,7 @@ window.setDoc = setDoc;
         }
 
         if (!repEmail) {
-          alert('Representative approved, but no Email ID was found on this record. Please add a valid Email ID to send the password setup link.');
+          alert('Representative approved, but no Representative Email ID was found on this record. Please ensure the Representative email was entered.');
           return;
         }
 
