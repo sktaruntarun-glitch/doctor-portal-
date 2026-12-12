@@ -3348,20 +3348,70 @@ window.getDocs = getDocs;
           : '';
       }
 
-      // Lookup Representative's real Email ID from Firestore using their 10-digit mobile number
-      async function fetchRepEmailByPhone(phone) {
-        if (!phone || !window.db) return null;
+      // Universal Lookup: Scans 'representatives', 'users', and 'doctors' across any field name
+      async function fetchRepEmailByPhone(phone, cardText) {
+        if (!window.db || !window.collection || !window.getDocs) return null;
+        const cleanTargetPhone = (phone || '').replace(/\D/g, '').slice(-10);
+        const adminEmail = getAdminEmail();
+        const soulMatch = (cardText || '').match(/Soul Code:\s*([A-Z0-9-]+)/i);
+        const targetSoul = soulMatch ? soulMatch[1].toLowerCase() : '';
+
+        const pickEmailFromObj = (data) => {
+          if (!data || typeof data !== 'object') return null;
+          for (const key of Object.keys(data)) {
+            if (key.toLowerCase().includes('upi')) continue;
+            const val = String(data[key] || '').trim().toLowerCase();
+            if (val.includes('@') && val.includes('.') && val !== adminEmail && !val.endsWith('@mediconnect.local')) {
+              return val;
+            }
+          }
+          return null;
+        };
+
+        const matchesRecord = (data) => {
+          if (!data || typeof data !== 'object') return false;
+          const allVals = Object.values(data).map(v => String(v || '').toLowerCase()).join(' | ');
+          if (cleanTargetPhone && allVals.replace(/\D/g, '').includes(cleanTargetPhone)) return true;
+          if (targetSoul && allVals.includes(targetSoul)) return true;
+          return false;
+        };
+
         try {
-          if (typeof window.db.collection === 'function') {
-            const snap = await window.db.collection('representatives').where('phone', '==', phone).get();
-            if (!snap.empty) return (snap.docs[0].data().email || '').trim().toLowerCase();
-          } else if (window.collection && window.query && window.where && window.getDocs) {
-            const q = window.query(window.collection(window.db, 'representatives'), window.where('phone', '==', phone));
-            const snap = await window.getDocs(q);
-            if (!snap.empty) return (snap.docs[0].data().email || '').trim().toLowerCase();
+          // 1. Scan 'representatives' collection
+          const repSnap = await window.getDocs(window.collection(window.db, 'representatives'));
+          for (const d of repSnap.docs) {
+            const data = d.data();
+            if (matchesRecord(data)) {
+              const found = pickEmailFromObj(data);
+              if (found) return found;
+            }
+          }
+
+          // 2. Fallback: Scan 'users' collection
+          const userSnap = await window.getDocs(window.collection(window.db, 'users'));
+          for (const d of userSnap.docs) {
+            const data = d.data();
+            if (matchesRecord(data)) {
+              const found = pickEmailFromObj(data);
+              if (found) return found;
+            }
+          }
+
+          // 3. Fallback: Scan nested representatives array inside 'doctors' documents if stored there
+          const docSnap = await window.getDocs(window.collection(window.db, 'doctors'));
+          for (const d of docSnap.docs) {
+            const data = d.data();
+            if (Array.isArray(data.representatives)) {
+              for (const repItem of data.representatives) {
+                if (matchesRecord(repItem)) {
+                  const found = pickEmailFromObj(repItem);
+                  if (found) return found;
+                }
+              }
+            }
           }
         } catch (err) {
-          console.warn('Firestore email lookup error:', err);
+          console.warn('Universal rep email lookup error:', err);
         }
         return null;
       }
@@ -3370,7 +3420,6 @@ window.getDocs = getDocs;
       function extractEmailFromText(text) {
         if (!text) return null;
         const adminEmail = getAdminEmail();
-        // Remove UPI IDs (e.g., name@okhdfcbank, name@ybl) before matching emails
         const cleanedText = text.replace(/UPI:\s*[^\s]+/gi, '');
         const matches = cleanedText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || [];
         for (const raw of matches) {
@@ -3454,7 +3503,6 @@ window.getDocs = getDocs;
             if (!itemCard || itemCard.id === 'adminDashboard' || itemCard.querySelector('.med-resend-invite-btn')) return;
 
             const txt = itemCard.textContent || '';
-            // Ensure it is a Representative card (has Soul Code) and NOT a Doctor card
             if (!txt.includes('Soul Code:') || txt.includes('Clinic Fee:')) return;
 
             const sendBtn = document.createElement('button');
@@ -3475,16 +3523,14 @@ window.getDocs = getDocs;
         }
       }
 
-      // Resolve Representative Email from Card Text OR Firestore by Phone, then send email
+      // Resolve Representative Email from Card Text OR Firestore, then send email
       async function resolveAndSendInvite(itemCard, role) {
         const txt = itemCard.textContent || '';
         let repEmail = extractEmailFromText(txt);
 
         if (!repEmail) {
           const phoneMatch = txt.match(/\b[6-9]\d{9}\b/);
-          if (phoneMatch) {
-            repEmail = await fetchRepEmailByPhone(phoneMatch[0]);
-          }
+          repEmail = await fetchRepEmailByPhone(phoneMatch ? phoneMatch[0] : '', txt);
         }
 
         const adminEmail = getAdminEmail();
@@ -3560,6 +3606,7 @@ window.getDocs = getDocs;
 
       setInterval(enforceCleanPublicLogin, 500);
     })();
+
 
 
   </script>
