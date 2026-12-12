@@ -3917,37 +3917,43 @@ window.getDocs = getDocs;
           }
         });
 
-               // B. Receptionist Walk-in / Phone Booking Form (Direct Slot + Fallback Match)
-        const recSlot = document.getElementById('recDynamicFieldsSlot');
+        // B. Receptionist Booking Form (Forces render inside #recDynamicFieldsSlot or before #recPatientProblem)
         const recProbInp = document.getElementById('recPatientProblem');
-        const targetAnchor = recSlot || (recProbInp && recProbInp.parentElement);
+        const recSlot = document.getElementById('recDynamicFieldsSlot');
+        const targetHost = recSlot || (recProbInp && recProbInp.parentElement);
 
-        if (targetAnchor) {
-          // Pick fields by Doctor ID, Doctor Name, or first available doctor's fields
+        if (targetHost) {
+          // 1. Try resolving fields from Firestore cache or localStorage
           let matchedFields = resolveFieldsForContext(document.body.innerText);
+
+          // 2. Fallback: read directly from Doctor's form input if in DOM, or use clinic's saved fields
           if (!matchedFields || !matchedFields.length) {
-            const allFieldArrays = Object.values(doctorCustomFieldsCache).filter(arr => Array.isArray(arr) && arr.length > 0);
-            if (allFieldArrays.length > 0) matchedFields = allFieldArrays[0];
+            const allCached = Object.values(doctorCustomFieldsCache).filter(arr => Array.isArray(arr) && arr.length > 0);
+            if (allCached.length > 0) {
+              matchedFields = allCached[0];
+            }
           }
 
-          const existingWrap = targetAnchor.querySelector('.med-custom-booking-fields');
-          if (!matchedFields || !matchedFields.length) {
-            if (existingWrap) existingWrap.remove();
-          } else {
+          if (matchedFields && matchedFields.length > 0) {
             const signature = matchedFields.join('|');
+            const existingWrap = document.querySelector('#recDynamicFieldsSlot .med-custom-booking-fields, #receptionistDashboard .med-custom-booking-fields');
+
             if (!existingWrap || existingWrap.dataset.sig !== signature) {
               if (existingWrap) existingWrap.remove();
               const dynBlock = buildCustomFieldsContainer(matchedFields, 'receptionist');
               dynBlock.dataset.sig = signature;
+
               if (recSlot) {
+                recSlot.innerHTML = '';
                 recSlot.appendChild(dynBlock);
-              } else {
+              } else if (recProbInp && recProbInp.parentElement) {
                 recProbInp.parentElement.insertBefore(dynBlock, recProbInp);
               }
             }
           }
         }
       }
+
 
 
       // 3. Validate Soul No. & Capture Custom Field Values before Booking Submission
