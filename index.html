@@ -364,6 +364,9 @@
               <option value="Other">Other</option>
             </select>
           </div>
+                    <div id="recDynamicFieldsSlot"></div>
+          <input type="text" id="recPatientProblem" placeholder="Problem / Symptoms (Optional)" />
+
           <input type="text" id="recPatientProblem" placeholder="Problem / Symptoms (Optional)" />
           <button class="btn-primary" onclick="bookReceptionAppointment()">Confirm Clinic Appointment</button>
         </div>
@@ -3914,13 +3917,20 @@ window.getDocs = getDocs;
           }
         });
 
-        // B. Receptionist Walk-in / Phone Booking Form (direct ID anchor: #recPatientProblem)
+               // B. Receptionist Walk-in / Phone Booking Form (Direct Slot + Fallback Match)
+        const recSlot = document.getElementById('recDynamicFieldsSlot');
         const recProbInp = document.getElementById('recPatientProblem');
-        if (recProbInp && recProbInp.parentElement) {
-          const parentBox = recProbInp.parentElement;
-          const matchedFields = resolveFieldsForContext(document.body.innerText);
-          const existingWrap = parentBox.querySelector('.med-custom-booking-fields');
+        const targetAnchor = recSlot || (recProbInp && recProbInp.parentElement);
 
+        if (targetAnchor) {
+          // Pick fields by Doctor ID, Doctor Name, or first available doctor's fields
+          let matchedFields = resolveFieldsForContext(document.body.innerText);
+          if (!matchedFields || !matchedFields.length) {
+            const allFieldArrays = Object.values(doctorCustomFieldsCache).filter(arr => Array.isArray(arr) && arr.length > 0);
+            if (allFieldArrays.length > 0) matchedFields = allFieldArrays[0];
+          }
+
+          const existingWrap = targetAnchor.querySelector('.med-custom-booking-fields');
           if (!matchedFields || !matchedFields.length) {
             if (existingWrap) existingWrap.remove();
           } else {
@@ -3929,11 +3939,16 @@ window.getDocs = getDocs;
               if (existingWrap) existingWrap.remove();
               const dynBlock = buildCustomFieldsContainer(matchedFields, 'receptionist');
               dynBlock.dataset.sig = signature;
-              parentBox.insertBefore(dynBlock, recProbInp);
+              if (recSlot) {
+                recSlot.appendChild(dynBlock);
+              } else {
+                recProbInp.parentElement.insertBefore(dynBlock, recProbInp);
+              }
             }
           }
         }
       }
+
 
       // 3. Validate Soul No. & Capture Custom Field Values before Booking Submission
       document.addEventListener('click', function (e) {
