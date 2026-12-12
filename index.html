@@ -3177,7 +3177,7 @@
             <h3 style="margin:0 0 6px 0;font-size:15px;color:#0f172a;">🔄 Request Appointment Reschedule</h3>
             <p style="font-size:12px;color:#475569;margin:0 0 10px 0;">
               Patient: <strong>${patientName}</strong> (${patientPhone})<br/>
-              <span style="font-size:11px;color:#b45309;">Note: Doctor ke approve karne ke baad hi naya time confirm hoga.</span>
+              <span style="font-size:11px;color:#b45309;">Note: The new schedule will be confirmed only after Doctor approval.</span>
             </p>
             <label style="font-size:11px;font-weight:700;color:#334155;">New Date *</label>
             <input id="reqNewDate" type="date" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0 8px 0;font-size:13px;" />
@@ -3200,7 +3200,7 @@
           const reason = (document.getElementById('reqReason').value || 'Patient request').trim();
 
           if (!newDate || !newSlot) {
-            alert('Kripya nayi Date aur Time Slot dono bharein.');
+            alert('Please enter both the new Date and Time Slot.');
             return;
           }
 
@@ -3233,7 +3233,7 @@
           } catch (e) {}
 
           modal.remove();
-          alert('Reschedule request Doctor ke approval ke liye bhej di gayi hai!');
+          alert('Reschedule request has been sent to the Doctor for approval.');
         };
       }
 
@@ -3309,7 +3309,7 @@
               }
             } catch (e) {}
 
-            alert(action === 'approve' ? 'Reschedule Approved! Naya slot update ho gaya hai.' : 'Reschedule Request Rejected.');
+            alert(action === 'approve' ? 'Reschedule approved. The appointment slot has been updated.' : 'Reschedule Request Rejected.');
             renderDoctorApprovalPanel();
           };
         });
