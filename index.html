@@ -3339,7 +3339,7 @@ window.getDocs = getDocs;
       document.querySelectorAll('#adminDashboard .med-dynamic-fields-wrap, #doctorDashboard .med-dynamic-fields-wrap').forEach(el => el.remove());
     }, 300);
     // =========================================================================
-    // MODULE 4: STEALTH PUBLIC LOGIN, AUTO-EMAIL STAFF ONBOARDING & PROFILE SYNC
+    // MODULE 4: STEALTH PUBLIC LOGIN, AUTO-EMAIL STAFF ONBOARDING & DASHBOARD SYNC
     // =========================================================================
     (function setupStealthLoginAndAutoStaffInvite() {
       function getAdminEmail() {
@@ -3379,7 +3379,6 @@ window.getDocs = getDocs;
         };
 
         try {
-          // 1. Scan 'representatives' collection
           const repSnap = await window.getDocs(window.collection(window.db, 'representatives'));
           for (const d of repSnap.docs) {
             const data = d.data();
@@ -3391,30 +3390,12 @@ window.getDocs = getDocs;
               };
             }
           }
-
-          // 2. Fallback: Scan nested representatives array inside 'doctors' documents
-          const docSnap = await window.getDocs(window.collection(window.db, 'doctors'));
-          for (const d of docSnap.docs) {
-            const data = d.data();
-            if (Array.isArray(data.representatives)) {
-              for (const repItem of data.representatives) {
-                if (matchesRecord(repItem)) {
-                  return {
-                    doctorId: d.id,
-                    ...repItem,
-                    resolvedEmail: cleanEmail || pickEmailFromObj(repItem)
-                  };
-                }
-              }
-            }
-          }
         } catch (err) {
           console.warn('Full rep record lookup error:', err);
         }
         return null;
       }
 
-      // Extract non-UPI, non-Admin email if printed in card text
       function extractEmailFromText(text) {
         if (!text) return null;
         const adminEmail = getAdminEmail();
@@ -3429,43 +3410,86 @@ window.getDocs = getDocs;
         return null;
       }
 
-      // 1. Auto-Heal Logged-In Representative Profile if 'undefined' appears in header
-      let repHealAttempted = false;
-      async function autoHealRepresentativeSession() {
-        if (repHealAttempted) return;
+      // 1. Auto-Sync & Force-Render Representative Dashboard when logged in via Email
+      let repSyncRunning = false;
+      let repDashboardLoaded = false;
+
+      async function ensureRepresentativeDashboardRendered() {
+        if (repSyncRunning || repDashboardLoaded) return;
         const user = window.auth && window.auth.currentUser;
-        if (!user || !user.email || !window.db || !window.doc || !window.setDoc) return;
+        if (!user || !user.email) return;
 
-        // Check if header shows 'undefined' with 'REPRESENTATIVE' badge
         const bodyText = document.body.innerText || '';
-        const hasUndefinedRep = bodyText.includes('undefined') && bodyText.toUpperCase().includes('REPRESENTATIVE');
-        if (!hasUndefinedRep) return;
+        const isRepBadgeVisible = bodyText.toUpperCase().includes('REPRESENTATIVE');
+        if (!isRepBadgeVisible) return;
 
-        repHealAttempted = true;
-        const fullRep = await findFullRepRecord({ email: user.email });
-        if (!fullRep) return;
+        const sumBox = document.getElementById('repSummaryCard');
+        // If summary card already has Soul Code rendered, mark done
+        if (sumBox && sumBox.innerHTML.includes('Soul Code:')) {
+          repDashboardLoaded = true;
+          return;
+        }
 
-        const mergedProfile = {
-          name: fullRep.name || fullRep.repName || 'Representative',
-          phone: fullRep.phone || fullRep.mobile || fullRep.repPhone || '',
-          email: user.email.toLowerCase(),
-          role: 'representative',
-          status: 'approved',
-          soulCode: fullRep.soulCode || fullRep.code || '',
-          doctorId: fullRep.doctorId || '',
-          repId: fullRep.repDocId || fullRep.id || '',
-          commissionType: fullRep.commissionType || 'fixed',
-          commissionValue: fullRep.commissionValue || fullRep.commission || 0,
-          upiId: fullRep.upiId || fullRep.upi || '',
-          updatedAt: new Date().toISOString()
-        };
-
+        repSyncRunning = true;
         try {
-          await window.setDoc(window.doc(window.db, 'users', user.uid), mergedProfile, { merge: true });
-          // Reload once so the main Representative Dashboard renders with full Soul Code, stats & bookings
-          window.location.reload();
+          const fullRep = await findFullRepRecord({ email: user.email });
+          if (fullRep) {
+            const syncedProfile = {
+              name: fullRep.repName || fullRep.name || 'Representative',
+              repName: fullRep.repName || fullRep.name || 'Representative',
+              phone: fullRep.repPhone || fullRep.phone || '',
+              repPhone: fullRep.repPhone || fullRep.phone || '',
+              email: user.email.toLowerCase(),
+              role: 'representative',
+              status: 'approved',
+              soulCode: fullRep.soulCode || '',
+              doctorId: fullRep.doctorId || '',
+              doctorName: fullRep.doctorName || '',
+              repId: fullRep.repDocId || '',
+              commType: fullRep.commType || 'fixed',
+              commValue: fullRep.commValue || 0,
+              repUpiId: fullRep.repUpiId || '',
+              updatedAt: new Date().toISOString()
+            };
+
+            // Update Firestore users doc so future logins are instant
+            if (window.db && window.doc && window.setDoc) {
+              await window.setDoc(window.doc(window.db, 'users', user.uid), syncedProfile, { merge: true });
+            }
+
+            // Update in-memory currentUserData if accessible
+            try {
+              if (typeof currentUserData !== 'undefined' && currentUserData) {
+                Object.assign(currentUserData, syncedProfile);
+              } else {
+                window.currentUserData = syncedProfile;
+              }
+            } catch (_) {
+              window.currentUserData = syncedProfile;
+            }
+
+            // Unhide the Representative Dashboard container (parent of repSummaryCard)
+            if (sumBox) {
+              let parent = sumBox.parentElement;
+              while (parent && parent !== document.body) {
+                if (parent.style && parent.style.display === 'none') {
+                  parent.style.display = 'block';
+                }
+                parent.classList?.remove('hidden');
+                parent = parent.parentElement;
+              }
+            }
+
+            // Call the native Representative dashboard loader
+            if (typeof window.loadRepresentativeDashboard === 'function') {
+              await window.loadRepresentativeDashboard();
+              repDashboardLoaded = true;
+            }
+          }
         } catch (err) {
-          console.error('Failed to sync representative profile:', err);
+          console.error('Representative dashboard sync error:', err);
+        } finally {
+          repSyncRunning = false;
         }
       }
 
@@ -3561,7 +3585,6 @@ window.getDocs = getDocs;
         }
       }
 
-      // Resolve full Representative profile from Card Text OR Firestore, then provision & email
       async function resolveAndSendInvite(itemCard, role) {
         const txt = itemCard.textContent || '';
         const textEmail = extractEmailFromText(txt);
@@ -3584,7 +3607,6 @@ window.getDocs = getDocs;
         await provisionAndEmailStaff(repEmail, role, fullRep);
       }
 
-      // 3. Provision Firebase Auth Account (Secondary App) with Full Profile & Send Email
       async function provisionAndEmailStaff(staffEmail, role, fullRep) {
         if (!window.firebaseConfig || !window.initializeApp || !window.getAuth || !window.createUserWithEmailAndPassword || !window.sendPasswordResetEmail) {
           alert('Firebase email helpers are not initialized yet. Please refresh the page and try again.');
@@ -3610,17 +3632,20 @@ window.getDocs = getDocs;
 
           if (newUid && window.db && window.doc && window.setDoc) {
             await window.setDoc(window.doc(window.db, 'users', newUid), {
-              name: (fullRep && (fullRep.name || fullRep.repName)) || 'Representative',
-              phone: (fullRep && (fullRep.phone || fullRep.mobile || fullRep.repPhone)) || '',
+              name: (fullRep && (fullRep.repName || fullRep.name)) || 'Representative',
+              repName: (fullRep && (fullRep.repName || fullRep.name)) || 'Representative',
+              phone: (fullRep && (fullRep.repPhone || fullRep.phone)) || '',
+              repPhone: (fullRep && (fullRep.repPhone || fullRep.phone)) || '',
               email: staffEmail,
               role: role || 'representative',
               status: 'approved',
-              soulCode: (fullRep && (fullRep.soulCode || fullRep.code)) || '',
+              soulCode: (fullRep && fullRep.soulCode) || '',
               doctorId: (fullRep && fullRep.doctorId) || '',
-              repId: (fullRep && (fullRep.repDocId || fullRep.id)) || '',
-              commissionType: (fullRep && fullRep.commissionType) || 'fixed',
-              commissionValue: (fullRep && (fullRep.commissionValue || fullRep.commission)) || 0,
-              upiId: (fullRep && (fullRep.upiId || fullRep.upi)) || '',
+              doctorName: (fullRep && fullRep.doctorName) || '',
+              repId: (fullRep && fullRep.repDocId) || '',
+              commType: (fullRep && fullRep.commType) || 'fixed',
+              commValue: (fullRep && fullRep.commValue) || 0,
+              repUpiId: (fullRep && fullRep.repUpiId) || '',
               createdAt: new Date().toISOString()
             }, { merge: true });
           }
@@ -3633,7 +3658,6 @@ window.getDocs = getDocs;
         }
       }
 
-      // 4. Auto-trigger on Admin "Approve" click for Representative cards
       document.addEventListener('click', async function (e) {
         const btn = e.target.closest('button');
         if (!btn) return;
@@ -3656,7 +3680,7 @@ window.getDocs = getDocs;
 
       setInterval(() => {
         enforceCleanPublicLogin();
-        autoHealRepresentativeSession();
+        ensureRepresentativeDashboardRendered();
       }, 500);
     })();
 
