@@ -3914,13 +3914,17 @@ window.getDocs = getDocs;
           }
         });
 
-        // B. Receptionist Walk-in / Phone Booking Form (anchored directly on Confirm Clinic Appointment button)
+                // B. Receptionist Walk-in / Phone Booking Form (walks up to find form box containing Patient Full Name)
         document.querySelectorAll('button').forEach(confirmBtn => {
           if (confirmBtn.offsetParent === null) return;
           if (!(confirmBtn.textContent || '').includes('Confirm Clinic Appointment')) return;
 
-          const formBox = confirmBtn.parentElement;
-          if (!formBox) return;
+          // Find the parent container that holds the 'Patient Full Name' input
+          let formBox = confirmBtn.parentElement;
+          while (formBox && formBox !== document.body && !formBox.querySelector('input[placeholder*="Patient Full Name" i]')) {
+            formBox = formBox.parentElement;
+          }
+          if (!formBox || formBox === document.body) return;
 
           const contextText = (formBox.parentElement ? formBox.parentElement.textContent : '') || document.body.innerText;
           const matchedFields = resolveFieldsForContext(contextText);
@@ -3937,7 +3941,13 @@ window.getDocs = getDocs;
 
           const dynBlock = buildCustomFieldsContainer(matchedFields, 'receptionist');
           dynBlock.dataset.sig = signature;
-          formBox.insertBefore(dynBlock, confirmBtn);
+
+          const symptomsInp = formBox.querySelector('input[placeholder*="Problem" i], input[placeholder*="Symptoms" i]');
+          if (symptomsInp && symptomsInp.parentElement) {
+            symptomsInp.parentElement.insertBefore(dynBlock, symptomsInp);
+          } else {
+            confirmBtn.parentElement.insertBefore(dynBlock, confirmBtn);
+          }
         });
       }
 
