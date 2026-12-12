@@ -529,7 +529,9 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
-    window.currentDoctorId = null;
+  window.auth = auth;
+window.db = db;
+   window.currentDoctorId = null;
     let currentUserData = null;
     let selectedSlots = {};
     let verifiedDoctorsCache = [];
@@ -3325,7 +3327,7 @@
       document.querySelectorAll('#adminDashboard .med-dynamic-fields-wrap, #doctorDashboard .med-dynamic-fields-wrap').forEach(el => el.remove());
     }, 300);
     // =========================================================================
-    // MODULE 4: CLEAN PUBLIC LOGIN (PATIENT/DOCTOR ONLY) & DEDICATED STAFF PORTAL
+    // MODULE 4: CLEAN PUBLIC LOGIN, ZERO-TRUST STAFF ACTIVATION & PASSWORD CHANGE
     // =========================================================================
     (function enforceCleanPublicAndStaffPortal() {
       const isStaffUrl = new URLSearchParams(window.location.search).get('staff') === '1';
@@ -3355,42 +3357,45 @@
 
           docDash.querySelectorAll('div, p, span, small').forEach(el => {
             if (el.children.length === 0 && (el.textContent || '').includes('Yeh password sirf')) {
-              el.textContent = 'Security Notice: Staff members must set their own private password via the Clinic Staff Portal (?staff=1).';
+              el.textContent = 'Security Notice: Staff members must set their own private password via the Clinic Staff Access portal.';
               el.style.color = '#0f766e';
             }
           });
         }
       }
 
-      // 2. Keep Public Login Dropdown strictly Patient & Doctor; show Staff roles only in Staff Mode
+      // 2. Keep Public Login Dropdown strictly Patient & Doctor; place Staff Access cleanly at bottom of Login form
       function syncAuthRoleVisibility() {
         document.querySelectorAll('#adminDashboard .med-staff-act-wrap, #doctorDashboard .med-staff-act-wrap, #receptionistDashboard .med-staff-act-wrap, #patientDashboard .med-staff-act-wrap, #repDashboard .med-staff-act-wrap').forEach(el => el.remove());
 
-        const forgotLink = Array.from(document.querySelectorAll('a, button, span, div')).find(
-          el => el.children.length === 0 && (el.textContent || '').trim() === 'Forgot Password?'
+        const loginSubmitBtn = Array.from(document.querySelectorAll('button')).find(
+          b => (b.textContent || '').trim() === 'Login' && b.offsetParent !== null && !b.closest('#adminDashboard, #doctorDashboard, #receptionistDashboard, #patientDashboard, #repDashboard')
         );
-        if (!forgotLink) return;
 
-        const loginCard = forgotLink.closest('div[style*="background"], form, .card') || forgotLink.parentElement?.parentElement;
-        if (!loginCard) return;
+        // Hide Staff Access link on Register tab
+        if (!loginSubmitBtn) {
+          document.querySelectorAll('.med-staff-act-wrap').forEach(el => el.style.display = 'none');
+          return;
+        }
 
-        const roleSelect = loginCard.querySelector('select');
+        const loginFormContainer = loginSubmitBtn.parentElement;
+        const authCard = loginFormContainer.closest('div[style*="background"], .card') || loginFormContainer.parentElement;
+        if (!authCard) return;
+
+        const roleSelect = authCard.querySelector('select');
         if (roleSelect) {
           Array.from(roleSelect.options).forEach(opt => {
             const val = (opt.value || opt.textContent || '').toLowerCase();
             const isInternalRole = val.includes('rep') || val.includes('recep') || val.includes('admin');
             if (staffModeActive) {
-              // In Staff Mode, show only Representative & Receptionist
               opt.hidden = !(val.includes('rep') || val.includes('recep'));
               opt.disabled = opt.hidden;
             } else {
-              // In Public Mode, hide Representative, Receptionist & Admin completely
               opt.hidden = isInternalRole;
               opt.disabled = isInternalRole;
             }
           });
 
-          // Auto-switch selected option if current option got hidden
           const currentOpt = roleSelect.options[roleSelect.selectedIndex];
           if (currentOpt && currentOpt.hidden) {
             const firstVisible = Array.from(roleSelect.options).find(o => !o.hidden);
@@ -3401,37 +3406,44 @@
           }
         }
 
-        // Manage footer link on Login Card
-        let wrap = loginCard.querySelector('.med-staff-act-wrap');
+        let wrap = loginFormContainer.querySelector('.med-staff-act-wrap');
         if (!wrap) {
+          document.querySelectorAll('.med-staff-act-wrap').forEach(el => el.remove());
           wrap = document.createElement('div');
           wrap.className = 'med-staff-act-wrap';
-          wrap.style.cssText = 'margin-top:14px;text-align:center;border-top:1px solid #f1f5f9;padding-top:10px;';
-          loginCard.appendChild(wrap);
+          wrap.style.cssText = 'margin-top:14px;text-align:center;border-top:1px solid #e2e8f0;padding-top:10px;';
+          loginFormContainer.appendChild(wrap);
         }
+        wrap.style.display = 'block';
 
         if (staffModeActive) {
           wrap.innerHTML = `
-            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;">
-              <div style="font-size:11px;font-weight:700;color:#334155;margin-bottom:4px;">Authorized Clinic Staff & Partner Portal</div>
-              <button type="button" id="medOpenStaffPassBtn" style="background:none;border:none;color:#1d4ed8;font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline;">
-                First-Time Staff? Activate Account & Set Password
-              </button>
-              <div style="margin-top:6px;">
+            <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;">
+              <div style="font-size:11px;font-weight:700;color:#1e293b;margin-bottom:6px;">Authorized Clinic Staff & Partner Portal</div>
+              <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+                <button type="button" id="medOpenStaffPassBtn" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:11px;font-weight:700;padding:5px 10px;border-radius:6px;cursor:pointer;">
+                  Activate & Set Password
+                </button>
+                <button type="button" id="medOpenStaffChangeBtn" style="background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;font-size:11px;font-weight:700;padding:5px 10px;border-radius:6px;cursor:pointer;">
+                  Change Password
+                </button>
+              </div>
+              <div style="margin-top:8px;">
                 <button type="button" id="medBackPublicBtn" style="background:none;border:none;color:#64748b;font-size:11px;cursor:pointer;">
                   ← Back to Patient / Doctor Login
                 </button>
               </div>
             </div>
           `;
-          wrap.querySelector('#medOpenStaffPassBtn').onclick = () => openStaffSelfPasswordModal();
+          wrap.querySelector('#medOpenStaffPassBtn').onclick = () => openStaffPasswordModal('activate');
+          wrap.querySelector('#medOpenStaffChangeBtn').onclick = () => openStaffPasswordModal('change');
           wrap.querySelector('#medBackPublicBtn').onclick = () => {
             staffModeActive = false;
             syncAuthRoleVisibility();
           };
         } else {
           wrap.innerHTML = `
-            <button type="button" id="medEnterStaffModeBtn" style="background:none;border:none;color:#94a3b8;font-size:11px;cursor:pointer;">
+            <button type="button" id="medEnterStaffModeBtn" style="background:none;border:none;color:#64748b;font-size:11px;font-weight:600;cursor:pointer;text-decoration:underline;">
               Clinic Staff Access
             </button>
           `;
@@ -3442,74 +3454,200 @@
         }
       }
 
-      function openStaffSelfPasswordModal() {
+      // 3. Helper to resolve Firebase Auth & Firestore regardless of Modular v9+ or Compat SDK
+      function getFirebaseInstances() {
+        const authInst = window.auth || (window.firebase && window.firebase.auth ? window.firebase.auth() : null);
+        const dbInst = window.db || (window.firebase && window.firebase.firestore ? window.firebase.firestore() : null);
+        return { authInst, dbInst };
+      }
+
+      function openStaffPasswordModal(initialTab) {
         document.getElementById('medStaffPassModal')?.remove();
+        let activeTab = initialTab || 'activate';
+
         const modal = document.createElement('div');
         modal.id = 'medStaffPassModal';
         modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;';
-        modal.innerHTML = `
-          <div style="background:#fff;border-radius:14px;padding:18px;width:100%;max-width:390px;box-shadow:0 12px 30px rgba(0,0,0,0.22);">
-            <h3 style="margin:0 0 6px 0;font-size:16px;color:#0f172a;">Staff Account Activation</h3>
-            <p style="font-size:12px;color:#475569;margin:0 0 12px 0;">
-              Enter your registered Mobile Number or Email ID (added by your Doctor) to set your personal alphanumeric password.
-            </p>
-            <label style="font-size:11px;font-weight:700;color:#334155;">Staff Role *</label>
-            <select id="staffActRole" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0 8px 0;font-size:13px;">
-              <option value="representative">Representative</option>
-              <option value="receptionist">Receptionist</option>
-            </select>
-            <label style="font-size:11px;font-weight:700;color:#334155;">Registered Mobile (10 digits) or Email *</label>
-            <input id="staffActId" type="text" placeholder="e.g. 9876543210 or name@email.com" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0 8px 0;font-size:13px;" />
-            <label style="font-size:11px;font-weight:700;color:#334155;">Create Private Password (Letters + Numbers) *</label>
-            <input id="staffActNewPass" type="password" placeholder="e.g. Staff2026" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0 12px 0;font-size:13px;" />
-            <div style="display:flex;justify-content:flex-end;gap:8px;">
-              <button type="button" id="closeStaffActBtn" style="padding:7px 12px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;font-size:12px;cursor:pointer;">Cancel</button>
-              <button type="button" id="saveStaffActBtn" style="padding:7px 14px;border:none;background:#16a34a;color:#fff;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">Activate & Set Password</button>
+
+        function renderModal() {
+          const isActivate = activeTab === 'activate';
+          modal.innerHTML = `
+            <div style="background:#fff;border-radius:14px;padding:18px;width:100%;max-width:400px;box-shadow:0 12px 30px rgba(0,0,0,0.22);">
+              <div style="display:flex;gap:6px;margin-bottom:12px;background:#f1f5f9;padding:4px;border-radius:8px;">
+                <button type="button" id="tabStaffActivate" style="flex:1;padding:6px;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;background:${isActivate ? '#2563eb' : 'transparent'};color:${isActivate ? '#fff' : '#475569'};">
+                  Activate Account
+                </button>
+                <button type="button" id="tabStaffChange" style="flex:1;padding:6px;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;background:${!isActivate ? '#2563eb' : 'transparent'};color:${!isActivate ? '#fff' : '#475569'};">
+                  Change Password
+                </button>
+              </div>
+
+              <h3 style="margin:0 0 4px 0;font-size:16px;color:#0f172a;">
+                ${isActivate ? 'Staff Account Activation' : 'Change Staff Password'}
+              </h3>
+              <p style="font-size:12px;color:#475569;margin:0 0 12px 0;">
+                ${isActivate
+                  ? 'Enter your registered Mobile Number or Email ID (added by your Doctor) to create your private alphanumeric password.'
+                  : 'Verify your current password to set a new alphanumeric password.'}
+              </p>
+
+              <label style="font-size:11px;font-weight:700;color:#334155;">Staff Role *</label>
+              <select id="staffActRole" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0 8px 0;font-size:13px;">
+                <option value="representative">Representative</option>
+                <option value="receptionist">Receptionist</option>
+              </select>
+
+              <label style="font-size:11px;font-weight:700;color:#334155;">Registered Mobile (10 digits) or Email *</label>
+              <input id="staffActId" type="text" placeholder="e.g. 9199931537 or name@email.com" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0 8px 0;font-size:13px;box-sizing:border-box;" />
+
+              ${!isActivate ? `
+                <label style="font-size:11px;font-weight:700;color:#334155;">Current Password *</label>
+                <input id="staffOldPass" type="password" placeholder="Enter current password" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0 8px 0;font-size:13px;box-sizing:border-box;" />
+              ` : ''}
+
+              <label style="font-size:11px;font-weight:700;color:#334155;">New Private Password (Letters + Numbers) *</label>
+              <input id="staffActNewPass" type="password" placeholder="e.g. Staff2026" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0 8px 0;font-size:13px;box-sizing:border-box;" />
+
+              <label style="font-size:11px;font-weight:700;color:#334155;">Confirm New Password *</label>
+              <input id="staffActConfirmPass" type="password" placeholder="Re-enter new password" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0 12px 0;font-size:13px;box-sizing:border-box;" />
+
+              <div id="staffModalStatus" style="font-size:12px;color:#dc2626;margin-bottom:8px;display:none;"></div>
+
+              <div style="display:flex;justify-content:flex-end;gap:8px;">
+                <button type="button" id="closeStaffActBtn" style="padding:8px 14px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;font-size:12px;cursor:pointer;">Cancel</button>
+                <button type="button" id="saveStaffActBtn" style="padding:8px 14px;border:none;background:#16a34a;color:#fff;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">
+                  ${isActivate ? 'Activate & Set Password' : 'Update Password'}
+                </button>
+              </div>
             </div>
-          </div>
-        `;
-        document.body.appendChild(modal);
+          `;
 
-        document.getElementById('closeStaffActBtn').onclick = () => modal.remove();
-        document.getElementById('saveStaffActBtn').onclick = async () => {
-          const role = document.getElementById('staffActRole').value;
-          const identifier = (document.getElementById('staffActId').value || '').trim().toLowerCase();
-          const newPass = (document.getElementById('staffActNewPass').value || '').trim();
+          modal.querySelector('#tabStaffActivate').onclick = () => { activeTab = 'activate'; renderModal(); };
+          modal.querySelector('#tabStaffChange').onclick = () => { activeTab = 'change'; renderModal(); };
+          modal.querySelector('#closeStaffActBtn').onclick = () => modal.remove();
+          modal.querySelector('#saveStaffActBtn').onclick = handleStaffPasswordSubmit;
+        }
 
-          if (!identifier || !/(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@$!%*#?&]{6,}/.test(newPass)) {
-            alert('Please enter your registered mobile/email and a strong alphanumeric password (at least 6 characters with letters and numbers).');
-            return;
+        async function handleStaffPasswordSubmit() {
+          const statusEl = modal.querySelector('#staffModalStatus');
+          const submitBtn = modal.querySelector('#saveStaffActBtn');
+          const showErr = (msg) => {
+            statusEl.style.display = 'block';
+            statusEl.style.color = '#dc2626';
+            statusEl.textContent = msg;
+          };
+
+          const role = modal.querySelector('#staffActRole').value;
+          const rawId = (modal.querySelector('#staffActId').value || '').trim().toLowerCase();
+          const newPass = (modal.querySelector('#staffActNewPass').value || '').trim();
+          const confirmPass = (modal.querySelector('#staffActConfirmPass').value || '').trim();
+          const oldPass = modal.querySelector('#staffOldPass') ? modal.querySelector('#staffOldPass').value.trim() : '';
+
+          if (!rawId) {
+            return showErr('Please enter your registered 10-digit Mobile Number or Email ID.');
+          }
+          if (!/(?=.*[A-Za-z])(?=.*\d).{6,}/.test(newPass)) {
+            return showErr('Password must be at least 6 characters long and contain both letters and numbers.');
+          }
+          if (newPass !== confirmPass) {
+            return showErr('New Password and Confirm Password do not match.');
           }
 
-          const loginEmail = identifier.includes('@') ? identifier : `${identifier}@mediconnect.local`;
+          const isEmail = rawId.includes('@');
+          const cleanPhone = rawId.replace(/\D/g, '').slice(-10);
+          const loginEmail = isEmail ? rawId : `${cleanPhone}@mediconnect.local`;
+
+          const { authInst, dbInst } = getFirebaseInstances();
+          if (!authInst || !dbInst) {
+            return showErr('Authentication service is still initializing. Please refresh the page and try again.');
+          }
+
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Processing...';
+          statusEl.style.display = 'none';
 
           try {
-            if (window.firebase && firebase.auth) {
-              const col = role === 'representative' ? 'representatives' : 'receptionists';
-              const field = identifier.includes('@') ? 'email' : 'phone';
-              const snap = await window.db.collection(col).where(field, '==', identifier).get();
+            if (activeTab === 'activate') {
+              // 1. Check pre-approved staff record in Firestore (supports both Modular & Compat SDK)
+              const colName = role === 'representative' ? 'representatives' : 'receptionists';
+              const fieldName = isEmail ? 'email' : 'phone';
+              const searchVal = isEmail ? rawId : cleanPhone;
 
-              if (snap.empty) {
-                alert('No pre-approved staff record found for this mobile/email. Please ask your Doctor to add your profile first.');
-                return;
+              let staffData = null;
+              if (typeof dbInst.collection === 'function') {
+                const snap = await dbInst.collection(colName).where(fieldName, '==', searchVal).get();
+                if (!snap.empty) staffData = snap.docs[0].data();
+              } else if (window.collection && window.query && window.where && window.getDocs) {
+                const q = window.query(window.collection(dbInst, colName), window.where(fieldName, '==', searchVal));
+                const snap = await window.getDocs(q);
+                if (!snap.empty) staffData = snap.docs[0].data();
               }
 
-              const cred = await firebase.auth().createUserWithEmailAndPassword(loginEmail, newPass);
-              await window.db.collection('users').doc(cred.user.uid).set({
-                email: loginEmail,
-                phone: identifier.includes('@') ? '' : identifier,
-                role: role,
-                name: snap.docs[0].data().name || 'Staff Member',
-                createdAt: new Date().toISOString()
-              }, { merge: true });
+              if (!staffData) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Activate & Set Password';
+                return showErr(`No ${role} profile found for "${searchVal}". Please ask your Doctor to add your mobile/email first.`);
+              }
 
-              alert('Account activated successfully! You can now sign in with your private password.');
+              // 2. Create Firebase Auth user (Modular or Compat)
+              let userCred;
+              if (typeof authInst.createUserWithEmailAndPassword === 'function') {
+                userCred = await authInst.createUserWithEmailAndPassword(loginEmail, newPass);
+              } else if (window.createUserWithEmailAndPassword) {
+                userCred = await window.createUserWithEmailAndPassword(authInst, loginEmail, newPass);
+              } else {
+                throw new Error('Auth signup function unavailable.');
+              }
+
+              const uid = userCred.user.uid;
+              const userProfile = {
+                email: loginEmail,
+                phone: isEmail ? (staffData.phone || '') : cleanPhone,
+                role: role,
+                name: staffData.name || 'Clinic Staff',
+                createdAt: new Date().toISOString()
+              };
+
+              if (typeof dbInst.collection === 'function') {
+                await dbInst.collection('users').doc(uid).set(userProfile, { merge: true });
+              } else if (window.doc && window.setDoc) {
+                await window.setDoc(window.doc(dbInst, 'users', uid), userProfile, { merge: true });
+              }
+
+              alert('Account activated successfully! You can now log in using your new private password.');
+              modal.remove();
+            } else {
+              // Change Password Flow
+              if (!oldPass) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Update Password';
+                return showErr('Please enter your current password.');
+              }
+
+              let userCred;
+              if (typeof authInst.signInWithEmailAndPassword === 'function') {
+                userCred = await authInst.signInWithEmailAndPassword(loginEmail, oldPass);
+                await userCred.user.updatePassword(newPass);
+              } else if (window.signInWithEmailAndPassword && window.updatePassword) {
+                userCred = await window.signInWithEmailAndPassword(authInst, loginEmail, oldPass);
+                await window.updatePassword(userCred.user, newPass);
+              } else {
+                throw new Error('Password update function unavailable.');
+              }
+
+              alert('Password updated successfully! Please log in with your new password.');
               modal.remove();
             }
           } catch (err) {
-            alert(err.message || 'Unable to activate account. If already activated, please use Sign In.');
+            submitBtn.disabled = false;
+            submitBtn.textContent = activeTab === 'activate' ? 'Activate & Set Password' : 'Update Password';
+            const msg = (err && err.message) ? err.message.replace('Firebase: ', '') : 'Action failed. Please verify your details.';
+            showErr(msg);
           }
-        };
+        }
+
+        renderModal();
+        document.body.appendChild(modal);
       }
 
       setInterval(() => {
@@ -3517,6 +3655,7 @@
         syncAuthRoleVisibility();
       }, 400);
     })();
+
 
 
   </script>
