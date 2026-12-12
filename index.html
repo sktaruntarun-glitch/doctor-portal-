@@ -3324,6 +3324,144 @@
     setInterval(() => {
       document.querySelectorAll('#adminDashboard .med-dynamic-fields-wrap, #doctorDashboard .med-dynamic-fields-wrap').forEach(el => el.remove());
     }, 300);
+    // =========================================================================
+    // MODULE 4: 100% ENGLISH UI & ZERO-TRUST STAFF PASSWORD ARCHITECTURE
+    // =========================================================================
+    (function enforceEnglishAndZeroTrustSecurity() {
+      // 1. Replace any remaining Hinglish helper text in Custom Form Builder with clean English
+      function cleanEnglishLabels() {
+        const builder = document.getElementById('doctorCustomFormBuilder');
+        if (builder) {
+          const helperP = builder.querySelector('p');
+          if (helperP && helperP.textContent.includes('Booking ke samay')) {
+            helperP.textContent = 'Specify the clinical or diagnostic fields required from patients during appointment booking (comma-separated):';
+          }
+        }
+
+        // Hide Doctor-side password inputs for Representative & Receptionist (Zero-Trust Security)
+        const docDash = document.getElementById('doctorDashboard');
+        if (docDash) {
+          docDash.querySelectorAll('input').forEach(inp => {
+            const ph = (inp.placeholder || '').toLowerCase();
+            if (inp.id === 'repCustomPass' || ph.includes('login password') || ph.includes('set representative') || ph.includes('set receptionist')) {
+              // Auto-fill an unguessable internal placeholder so existing form validation passes without Doctor knowing any password
+              if (!inp.value) {
+                inp.value = 'Temp#' + Math.random().toString(36).slice(2, 10) + '9A';
+              }
+              inp.style.display = 'none';
+            }
+          });
+
+          // Replace any Hinglish helper note under the staff form with professional English
+          docDash.querySelectorAll('div, p, span, small').forEach(el => {
+            if (el.children.length === 0 && (el.textContent || '').includes('Yeh password sirf')) {
+              el.textContent = 'Security Notice: Staff members must set their own private login password via the Staff Account Activation option on the login screen.';
+              el.style.color = '#0f766e';
+            }
+          });
+        }
+      }
+
+      // 2. Staff Self-Service Password Setup Button on Login Screen (For Representative & Receptionist)
+      function mountStaffActivationLink() {
+        const loginContainers = document.querySelectorAll('form, div');
+        loginContainers.forEach(box => {
+          if (box.closest('#adminDashboard') || box.closest('#doctorDashboard') || box.closest('#receptionistDashboard')) return;
+          if (box.children.length > 15 || box.querySelector('#medStaffActivateBtn')) return;
+
+          const txt = box.textContent || '';
+          const isLoginCard = (txt.includes('Sign In') || txt.includes('Login')) && txt.includes('Password');
+          if (!isLoginCard) return;
+
+          const btnWrap = document.createElement('div');
+          btnWrap.style.cssText = 'margin-top:10px;text-align:center;border-top:1px dashed #cbd5e1;padding-top:8px;';
+          btnWrap.innerHTML = `
+            <button type="button" id="medStaffActivateBtn" style="background:none;border:none;color:#1d4ed8;font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline;">
+              New Representative / Receptionist? Set Your Own Password
+            </button>
+          `;
+          box.appendChild(btnWrap);
+
+          btnWrap.querySelector('#medStaffActivateBtn').onclick = openStaffSelfPasswordModal;
+        });
+      }
+
+      function openStaffSelfPasswordModal() {
+        document.getElementById('medStaffPassModal')?.remove();
+        const modal = document.createElement('div');
+        modal.id = 'medStaffPassModal';
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;';
+        modal.innerHTML = `
+          <div style="background:#fff;border-radius:14px;padding:18px;width:100%;max-width:390px;box-shadow:0 12px 30px rgba(0,0,0,0.22);">
+            <h3 style="margin:0 0 6px 0;font-size:16px;color:#0f172a;">Staff Account Activation</h3>
+            <p style="font-size:12px;color:#475569;margin:0 0 12px 0;">
+              Enter your registered Mobile Number or Email ID (added by your Doctor) to set your personal alphanumeric password.
+            </p>
+            <label style="font-size:11px;font-weight:700;color:#334155;">Staff Role *</label>
+            <select id="staffActRole" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0 8px 0;font-size:13px;">
+              <option value="representative">Representative</option>
+              <option value="receptionist">Receptionist</option>
+            </select>
+            <label style="font-size:11px;font-weight:700;color:#334155;">Registered Mobile (10 digits) or Email *</label>
+            <input id="staffActId" type="text" placeholder="e.g. 9876543210 or name@email.com" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0 8px 0;font-size:13px;" />
+            <label style="font-size:11px;font-weight:700;color:#334155;">Create Private Password (Letters + Numbers) *</label>
+            <input id="staffActNewPass" type="password" placeholder="e.g. Staff2026" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0 12px 0;font-size:13px;" />
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+              <button type="button" id="closeStaffActBtn" style="padding:7px 12px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;font-size:12px;cursor:pointer;">Cancel</button>
+              <button type="button" id="saveStaffActBtn" style="padding:7px 14px;border:none;background:#16a34a;color:#fff;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">Activate & Set Password</button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+
+        document.getElementById('closeStaffActBtn').onclick = () => modal.remove();
+        document.getElementById('saveStaffActBtn').onclick = async () => {
+          const role = document.getElementById('staffActRole').value;
+          const identifier = (document.getElementById('staffActId').value || '').trim().toLowerCase();
+          const newPass = (document.getElementById('staffActNewPass').value || '').trim();
+
+          if (!identifier || !/(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@$!%*#?&]{6,}/.test(newPass)) {
+            alert('Please enter your registered mobile/email and a strong alphanumeric password (at least 6 characters with letters and numbers).');
+            return;
+          }
+
+          const loginEmail = identifier.includes('@') ? identifier : `${identifier}@mediconnect.local`;
+
+          try {
+            if (window.firebase && firebase.auth) {
+              // Verify staff exists in Firestore before allowing account activation
+              const col = role === 'representative' ? 'representatives' : 'receptionists';
+              const field = identifier.includes('@') ? 'email' : 'phone';
+              const snap = await window.db.collection(col).where(field, '==', identifier).get();
+
+              if (snap.empty) {
+                alert('No pre-approved staff record found for this mobile/email. Please ask your Doctor to add your profile first.');
+                return;
+              }
+
+              const cred = await firebase.auth().createUserWithEmailAndPassword(loginEmail, newPass);
+              await window.db.collection('users').doc(cred.user.uid).set({
+                email: loginEmail,
+                phone: identifier.includes('@') ? '' : identifier,
+                role: role,
+                name: snap.docs[0].data().name || 'Staff Member',
+                createdAt: new Date().toISOString()
+              }, { merge: true });
+
+              alert('Account activated successfully! You can now sign in with your private password.');
+              modal.remove();
+            }
+          } catch (err) {
+            alert(err.message || 'Unable to activate account. If already activated, please use Sign In.');
+          }
+        };
+      }
+
+      setInterval(() => {
+        cleanEnglishLabels();
+        mountStaffActivationLink();
+      }, 500);
+    })();
 
   </script>
 </body>
