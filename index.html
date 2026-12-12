@@ -3684,6 +3684,295 @@ window.getDocs = getDocs;
         ensureRepresentativeDashboardRendered();
       }, 500);
     })();
+    // =========================================================================
+    // MODULE 5: DYNAMIC CUSTOM BOOKING FIELDS, SOUL NO. GUARD & DR. PREFIX FIX
+    // =========================================================================
+    (function setupDynamicCustomFieldsAndUiPolish() {
+      // 1. Save Doctor's Custom Booking Fields directly to Firestore 'doctors/{doctorId}'
+      document.addEventListener('click', async function (e) {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const txt = (btn.textContent || '').trim();
+        if (!txt.includes('Save Custom Booking Form')) return;
+
+        const builder = document.getElementById('doctorCustomFormBuilder') || btn.closest('.card, div');
+        const input = builder ? builder.querySelector('input[type="text"], textarea') : null;
+        if (!input) return;
+
+        const rawVal = (input.value || '').trim();
+        const fieldsList = rawVal
+          ? rawVal.split(',').map(s => s.trim()).filter(Boolean)
+          : [];
+
+        const docId = window.currentDoctorId || (window.auth && window.auth.currentUser && window.auth.currentUser.uid);
+        if (!docId || !window.db || !window.doc || !window.setDoc) return;
+
+        try {
+          await window.setDoc(window.doc(window.db, 'doctors', docId), {
+            customBookingFields: fieldsList,
+            customFieldsRaw: rawVal
+          }, { merge: true });
+        } catch (err) {
+          console.warn('Custom fields Firestore sync warning:', err);
+        }
+      }, true);
+
+      // Caches for Doctor Custom Fields & Active Soul Numbers
+      const doctorCustomFieldsCache = {};
+      const activeSoulRecords = [];
+      let cacheLoading = false;
+
+      async function refreshDynamicCaches() {
+        if (cacheLoading || !window.db || !window.collection || !window.getDocs) return;
+        cacheLoading = true;
+        try {
+          // A. Load Doctor Custom Booking Fields
+          const docSnap = await window.getDocs(window.collection(window.db, 'doctors'));
+          docSnap.forEach(d => {
+            const data = d.data();
+            let fields = Array.isArray(data.customBookingFields) ? data.customBookingFields : [];
+            if (!fields.length && typeof data.customFieldsRaw === 'string' && data.customFieldsRaw.trim()) {
+              fields = data.customFieldsRaw.split(',').map(s => s.trim()).filter(Boolean);
+            }
+            if (!fields.length && Array.isArray(data.customFields)) fields = data.customFields;
+            if (!fields.length && typeof data.customFields === 'string' && data.customFields.trim()) {
+              fields = data.customFields.split(',').map(s => s.trim()).filter(Boolean);
+            }
+
+            doctorCustomFieldsCache[d.id] = fields;
+            if (data.name) {
+              const normName = data.name.replace(/^dr\.?\s*/i, '').trim().toLowerCase();
+              doctorCustomFieldsCache['name:' + normName] = fields;
+            }
+          });
+
+          // B. Load Active Approved Soul Numbers for Live Validation
+          const repSnap = await window.getDocs(window.collection(window.db, 'representatives'));
+          const freshSouls = [];
+          repSnap.forEach(d => {
+            const r = d.data();
+            if (r.approved === true && r.soulCode) {
+              freshSouls.push({
+                soulCode: String(r.soulCode).trim().toUpperCase(),
+                doctorId: r.doctorId || '',
+                doctorName: (r.doctorName || '').replace(/^dr\.?\s*/i, '').trim().toLowerCase()
+              });
+            }
+          });
+          activeSoulRecords.length = 0;
+          activeSoulRecords.push(...freshSouls);
+        } catch (err) {
+          console.warn('Error refreshing dynamic caches:', err);
+        } finally {
+          cacheLoading = false;
+        }
+      }
+
+      // Helper: Validate Soul No. against Active Representatives for that Doctor
+      function isValidSoulCodeForCard(codeVal, cardText) {
+        const cleanCode = (codeVal || '').trim().toUpperCase();
+        if (!cleanCode) return true; // Empty is valid since field is optional
+        if (!activeSoulRecords.length) return true; // Skip check if cache hasn't loaded yet
+        const lowerCard = (cardText || '').toLowerCase();
+        return activeSoulRecords.some(rec => {
+          if (rec.soulCode !== cleanCode) return false;
+          return !rec.doctorName || lowerCard.includes(rec.doctorName);
+        });
+      }
+
+      // Helper: Build dynamic inputs HTML block
+      function buildCustomFieldsContainer(fields, scopeKey) {
+        const wrap = document.createElement('div');
+        wrap.className = 'med-custom-booking-fields';
+        wrap.dataset.scope = scopeKey;
+        wrap.style.cssText = 'background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:10px;margin:8px 0;';
+
+        const title = document.createElement('div');
+        title.style.cssText = 'font-size:12px;font-weight:700;color:#0369a1;margin-bottom:6px;';
+        title.textContent = 'Clinic / Lab / Scan Specific Details';
+        wrap.appendChild(title);
+
+        fields.forEach((fieldLabel, idx) => {
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.className = 'med-dyn-field-input';
+          inp.dataset.fieldLabel = fieldLabel;
+          inp.placeholder = fieldLabel;
+          inp.style.cssText = 'width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;margin-bottom:' + (idx === fields.length - 1 ? '0' : '6px') + ';box-sizing:border-box;background:#fff;';
+          wrap.appendChild(inp);
+        });
+
+        return wrap;
+      }
+
+      // 2. Inject Custom Fields & Clean "Soul No. (Optional)" Label + Validation
+      function renderDynamicFieldsOnBookingForms() {
+        // A. Patient Dashboard Doctor Cards
+        const patientDash = document.getElementById('patientDashboard');
+        if (patientDash && patientDash.offsetParent !== null) {
+          patientDash.querySelectorAll('input[placeholder*="SOUL CODE" i], input[placeholder*="Referral / Privilege Code" i], input[placeholder*="Soul No." i]').forEach(codeInput => {
+            // Set clean stealth label: "Soul No. (Optional)"
+            if (codeInput.placeholder !== 'Soul No. (Optional)') {
+              codeInput.placeholder = 'Soul No. (Optional)';
+            }
+
+            const card = codeInput.closest('.card') || codeInput.parentElement?.parentElement;
+            if (!card) return;
+            const cardText = card.textContent || '';
+
+            // Attach live blur/change guard so accidental/random numbers don't stick
+            if (!codeInput.dataset.soulGuardAttached) {
+              codeInput.dataset.soulGuardAttached = '1';
+              codeInput.addEventListener('blur', function () {
+                const raw = (codeInput.value || '').trim();
+                if (!raw) return;
+                codeInput.value = raw.toUpperCase();
+                if (!isValidSoulCodeForCard(codeInput.value, cardText)) {
+                  codeInput.value = '';
+                  let note = card.querySelector('.med-soul-invalid-note');
+                  if (!note) {
+                    note = document.createElement('div');
+                    note.className = 'med-soul-invalid-note';
+                    note.style.cssText = 'font-size:11px;color:#b45309;margin:-4px 0 6px 2px;';
+                    codeInput.parentElement.insertBefore(note, codeInput.nextSibling);
+                  }
+                  note.textContent = 'Invalid Soul No. ignored — you can continue normal booking.';
+                  setTimeout(() => note && note.remove(), 4000);
+                }
+              });
+            }
+
+            // Match Doctor's Custom Booking Fields
+            let matchedFields = null;
+            for (const key of Object.keys(doctorCustomFieldsCache)) {
+              if (key.startsWith('name:')) {
+                const docNamePart = key.replace('name:', '');
+                if (docNamePart && cardText.toLowerCase().includes(docNamePart)) {
+                  matchedFields = doctorCustomFieldsCache[key];
+                  break;
+                }
+              }
+            }
+
+            const existingWrap = card.querySelector('.med-custom-booking-fields');
+            if (!matchedFields || !matchedFields.length) {
+              if (existingWrap) existingWrap.remove();
+              return;
+            }
+
+            const signature = matchedFields.join('|');
+            if (existingWrap && existingWrap.dataset.sig === signature) return;
+            if (existingWrap) existingWrap.remove();
+
+            const dynBlock = buildCustomFieldsContainer(matchedFields, 'patient');
+            dynBlock.dataset.sig = signature;
+
+            const symptomsInp = card.querySelector('input[placeholder*="Symptoms" i], input[placeholder*="Problem" i]');
+            if (symptomsInp && symptomsInp.parentElement) {
+              symptomsInp.parentElement.insertBefore(dynBlock, symptomsInp);
+            } else {
+              codeInput.parentElement.insertBefore(dynBlock, codeInput.nextSibling);
+            }
+          });
+        }
+
+        // B. Receptionist Dashboard Walk-in / Phone Booking Form
+        const recepDash = document.getElementById('receptionistDashboard');
+        if (recepDash && recepDash.offsetParent !== null) {
+          const dashText = recepDash.textContent || '';
+          let matchedFields = null;
+
+          if (typeof currentUserData !== 'undefined' && currentUserData && currentUserData.doctorId && doctorCustomFieldsCache[currentUserData.doctorId]) {
+            matchedFields = doctorCustomFieldsCache[currentUserData.doctorId];
+          } else {
+            for (const key of Object.keys(doctorCustomFieldsCache)) {
+              if (key.startsWith('name:')) {
+                const docNamePart = key.replace('name:', '');
+                if (docNamePart && dashText.toLowerCase().includes(docNamePart)) {
+                  matchedFields = doctorCustomFieldsCache[key];
+                  break;
+                }
+              }
+            }
+          }
+
+          const confirmBtn = Array.from(recepDash.querySelectorAll('button')).find(
+            b => (b.textContent || '').includes('Confirm Clinic Appointment')
+          );
+          if (confirmBtn && confirmBtn.parentElement) {
+            const existingWrap = confirmBtn.parentElement.querySelector('.med-custom-booking-fields');
+            if (!matchedFields || !matchedFields.length) {
+              if (existingWrap) existingWrap.remove();
+            } else {
+              const signature = matchedFields.join('|');
+              if (!existingWrap || existingWrap.dataset.sig !== signature) {
+                if (existingWrap) existingWrap.remove();
+                const dynBlock = buildCustomFieldsContainer(matchedFields, 'receptionist');
+                dynBlock.dataset.sig = signature;
+                confirmBtn.parentElement.insertBefore(dynBlock, confirmBtn);
+              }
+            }
+          }
+        }
+      }
+
+      // 3. Validate Soul No. & Capture Custom Field Values before Booking Submission
+      document.addEventListener('click', function (e) {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const label = (btn.textContent || '').trim();
+        if (!label.includes('Verify & Confirm Appointment') && !label.includes('Confirm Clinic Appointment')) return;
+
+        const container = btn.closest('.card') || btn.parentElement;
+        if (!container) return;
+
+        // Clean any invalid Soul No. right before submission so random entries never save
+        const codeInput = container.querySelector('input[placeholder*="Soul No." i], input[placeholder*="SOUL CODE" i]');
+        if (codeInput && codeInput.value.trim()) {
+          codeInput.value = codeInput.value.trim().toUpperCase();
+          if (!isValidSoulCodeForCard(codeInput.value, container.textContent || '')) {
+            codeInput.value = '';
+          }
+        }
+
+        // Append filled custom fields into Symptoms/Problem field
+        const dynInputs = Array.from(container.querySelectorAll('.med-dyn-field-input'));
+        if (!dynInputs.length) return;
+
+        const filledPairs = dynInputs
+          .map(inp => {
+            const val = (inp.value || '').trim();
+            return val ? `${inp.dataset.fieldLabel}: ${val}` : '';
+          })
+          .filter(Boolean);
+
+        if (!filledPairs.length) return;
+
+        const extraSummary = '[' + filledPairs.join(' | ') + ']';
+        const symptomsInp = container.querySelector('input[placeholder*="Symptoms" i], input[placeholder*="Problem" i]');
+        if (symptomsInp && !symptomsInp.value.includes(extraSummary)) {
+          symptomsInp.value = symptomsInp.value.trim()
+            ? `${symptomsInp.value.trim()} ${extraSummary}`
+            : extraSummary;
+        }
+      }, true);
+
+      // 4. Fix Duplicate "Dr. Dr." across Receptionist, Representative & Doctor views
+      function fixDuplicateDoctorPrefix() {
+        document.querySelectorAll('strong, span, div, h1, h2, h3, p').forEach(el => {
+          if (el.children.length === 0 && el.textContent && /Dr\.\s*Dr\./i.test(el.textContent)) {
+            el.textContent = el.textContent.replace(/Dr\.\s*Dr\./gi, 'Dr.');
+          }
+        });
+      }
+
+      refreshDynamicCaches();
+      setInterval(refreshDynamicCaches, 5000);
+      setInterval(() => {
+        renderDynamicFieldsOnBookingForms();
+        fixDuplicateDoctorPrefix();
+      }, 450);
+    })();
 
   </script>
 </body>
