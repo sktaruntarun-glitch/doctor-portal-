@@ -3914,30 +3914,27 @@ window.getDocs = getDocs;
           }
         });
 
-        // B. Receptionist Walk-in / Phone Booking Form (anchors directly onto Problem / Symptoms input)
-        document.querySelectorAll('input[placeholder*="Problem" i], input[placeholder*="Symptoms" i]').forEach(symptomsInp => {
-          if (symptomsInp.offsetParent === null) return;
-          // Skip Patient card inputs (which already have Soul No. input)
-          const parentBox = symptomsInp.parentElement;
-          if (!parentBox || parentBox.querySelector('input[placeholder*="Soul No." i], input[placeholder*="SOUL CODE" i]')) return;
-
+        // B. Receptionist Walk-in / Phone Booking Form (direct ID anchor: #recPatientProblem)
+        const recProbInp = document.getElementById('recPatientProblem');
+        if (recProbInp && recProbInp.parentElement) {
+          const parentBox = recProbInp.parentElement;
           const matchedFields = resolveFieldsForContext(document.body.innerText);
           const existingWrap = parentBox.querySelector('.med-custom-booking-fields');
 
           if (!matchedFields || !matchedFields.length) {
             if (existingWrap) existingWrap.remove();
-            return;
+          } else {
+            const signature = matchedFields.join('|');
+            if (!existingWrap || existingWrap.dataset.sig !== signature) {
+              if (existingWrap) existingWrap.remove();
+              const dynBlock = buildCustomFieldsContainer(matchedFields, 'receptionist');
+              dynBlock.dataset.sig = signature;
+              parentBox.insertBefore(dynBlock, recProbInp);
+            }
           }
-
-          const signature = matchedFields.join('|');
-          if (existingWrap && existingWrap.dataset.sig === signature) return;
-          if (existingWrap) existingWrap.remove();
-
-          const dynBlock = buildCustomFieldsContainer(matchedFields, 'receptionist');
-          dynBlock.dataset.sig = signature;
-          parentBox.insertBefore(dynBlock, symptomsInp);
-        });
+        }
       }
+
       // 3. Validate Soul No. & Capture Custom Field Values before Booking Submission
       document.addEventListener('click', function (e) {
         const btn = e.target.closest('button');
@@ -3969,7 +3966,8 @@ window.getDocs = getDocs;
         if (!filledPairs.length) return;
 
         const extraSummary = '[' + filledPairs.join(' | ') + ']';
-        const symptomsInp = container.querySelector('input[placeholder*="Symptoms" i], input[placeholder*="Problem" i]');
+                const symptomsInp = container.querySelector('#recPatientProblem, input[placeholder*="Symptoms" i], input[placeholder*="Problem" i]');
+
         if (symptomsInp && !symptomsInp.value.includes(extraSummary)) {
           symptomsInp.value = symptomsInp.value.trim()
             ? `${symptomsInp.value.trim()} ${extraSummary}`
