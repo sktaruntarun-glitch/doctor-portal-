@@ -3325,11 +3325,14 @@
       document.querySelectorAll('#adminDashboard .med-dynamic-fields-wrap, #doctorDashboard .med-dynamic-fields-wrap').forEach(el => el.remove());
     }, 300);
     // =========================================================================
-    // MODULE 4: 100% ENGLISH UI & ZERO-TRUST STAFF PASSWORD ARCHITECTURE
+    // MODULE 4: CLEAN PUBLIC LOGIN (PATIENT/DOCTOR ONLY) & DEDICATED STAFF PORTAL
     // =========================================================================
-    (function enforceEnglishAndZeroTrustSecurity() {
-      // 1. Replace any remaining Hinglish helper text in Custom Form Builder with clean English
-      function cleanEnglishLabels() {
+    (function enforceCleanPublicAndStaffPortal() {
+      const isStaffUrl = new URLSearchParams(window.location.search).get('staff') === '1';
+      let staffModeActive = isStaffUrl;
+
+      // 1. Clean English labels & Zero-Trust Doctor-side staff form
+      function cleanEnglishAndDoctorSecurity() {
         const builder = document.getElementById('doctorCustomFormBuilder');
         if (builder) {
           const helperP = builder.querySelector('p');
@@ -3338,13 +3341,11 @@
           }
         }
 
-        // Hide Doctor-side password inputs for Representative & Receptionist (Zero-Trust Security)
         const docDash = document.getElementById('doctorDashboard');
         if (docDash) {
           docDash.querySelectorAll('input').forEach(inp => {
             const ph = (inp.placeholder || '').toLowerCase();
             if (inp.id === 'repCustomPass' || ph.includes('login password') || ph.includes('set representative') || ph.includes('set receptionist')) {
-              // Auto-fill an unguessable internal placeholder so existing form validation passes without Doctor knowing any password
               if (!inp.value) {
                 inp.value = 'Temp#' + Math.random().toString(36).slice(2, 10) + '9A';
               }
@@ -3352,38 +3353,93 @@
             }
           });
 
-          // Replace any Hinglish helper note under the staff form with professional English
           docDash.querySelectorAll('div, p, span, small').forEach(el => {
             if (el.children.length === 0 && (el.textContent || '').includes('Yeh password sirf')) {
-              el.textContent = 'Security Notice: Staff members must set their own private login password via the Staff Account Activation option on the login screen.';
+              el.textContent = 'Security Notice: Staff members must set their own private password via the Clinic Staff Portal (?staff=1).';
               el.style.color = '#0f766e';
             }
           });
         }
       }
 
-      // 2. Staff Self-Service Password Setup Button on Login Screen (For Representative & Receptionist)
-      function mountStaffActivationLink() {
-        const loginContainers = document.querySelectorAll('form, div');
-        loginContainers.forEach(box => {
-          if (box.closest('#adminDashboard') || box.closest('#doctorDashboard') || box.closest('#receptionistDashboard')) return;
-          if (box.children.length > 15 || box.querySelector('#medStaffActivateBtn')) return;
+      // 2. Keep Public Login Dropdown strictly Patient & Doctor; show Staff roles only in Staff Mode
+      function syncAuthRoleVisibility() {
+        document.querySelectorAll('#adminDashboard .med-staff-act-wrap, #doctorDashboard .med-staff-act-wrap, #receptionistDashboard .med-staff-act-wrap, #patientDashboard .med-staff-act-wrap, #repDashboard .med-staff-act-wrap').forEach(el => el.remove());
 
-          const txt = box.textContent || '';
-          const isLoginCard = (txt.includes('Sign In') || txt.includes('Login')) && txt.includes('Password');
-          if (!isLoginCard) return;
+        const forgotLink = Array.from(document.querySelectorAll('a, button, span, div')).find(
+          el => el.children.length === 0 && (el.textContent || '').trim() === 'Forgot Password?'
+        );
+        if (!forgotLink) return;
 
-          const btnWrap = document.createElement('div');
-          btnWrap.style.cssText = 'margin-top:10px;text-align:center;border-top:1px dashed #cbd5e1;padding-top:8px;';
-          btnWrap.innerHTML = `
-            <button type="button" id="medStaffActivateBtn" style="background:none;border:none;color:#1d4ed8;font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline;">
-              New Representative / Receptionist? Set Your Own Password
+        const loginCard = forgotLink.closest('div[style*="background"], form, .card') || forgotLink.parentElement?.parentElement;
+        if (!loginCard) return;
+
+        const roleSelect = loginCard.querySelector('select');
+        if (roleSelect) {
+          Array.from(roleSelect.options).forEach(opt => {
+            const val = (opt.value || opt.textContent || '').toLowerCase();
+            const isInternalRole = val.includes('rep') || val.includes('recep') || val.includes('admin');
+            if (staffModeActive) {
+              // In Staff Mode, show only Representative & Receptionist
+              opt.hidden = !(val.includes('rep') || val.includes('recep'));
+              opt.disabled = opt.hidden;
+            } else {
+              // In Public Mode, hide Representative, Receptionist & Admin completely
+              opt.hidden = isInternalRole;
+              opt.disabled = isInternalRole;
+            }
+          });
+
+          // Auto-switch selected option if current option got hidden
+          const currentOpt = roleSelect.options[roleSelect.selectedIndex];
+          if (currentOpt && currentOpt.hidden) {
+            const firstVisible = Array.from(roleSelect.options).find(o => !o.hidden);
+            if (firstVisible) {
+              roleSelect.value = firstVisible.value;
+              roleSelect.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          }
+        }
+
+        // Manage footer link on Login Card
+        let wrap = loginCard.querySelector('.med-staff-act-wrap');
+        if (!wrap) {
+          wrap = document.createElement('div');
+          wrap.className = 'med-staff-act-wrap';
+          wrap.style.cssText = 'margin-top:14px;text-align:center;border-top:1px solid #f1f5f9;padding-top:10px;';
+          loginCard.appendChild(wrap);
+        }
+
+        if (staffModeActive) {
+          wrap.innerHTML = `
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;">
+              <div style="font-size:11px;font-weight:700;color:#334155;margin-bottom:4px;">Authorized Clinic Staff & Partner Portal</div>
+              <button type="button" id="medOpenStaffPassBtn" style="background:none;border:none;color:#1d4ed8;font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline;">
+                First-Time Staff? Activate Account & Set Password
+              </button>
+              <div style="margin-top:6px;">
+                <button type="button" id="medBackPublicBtn" style="background:none;border:none;color:#64748b;font-size:11px;cursor:pointer;">
+                  ← Back to Patient / Doctor Login
+                </button>
+              </div>
+            </div>
+          `;
+          wrap.querySelector('#medOpenStaffPassBtn').onclick = () => openStaffSelfPasswordModal();
+          wrap.querySelector('#medBackPublicBtn').onclick = () => {
+            staffModeActive = false;
+            syncAuthRoleVisibility();
+          };
+        } else {
+          wrap.innerHTML = `
+            <button type="button" id="medEnterStaffModeBtn" style="background:none;border:none;color:#94a3b8;font-size:11px;cursor:pointer;">
+              Clinic Staff Access
             </button>
           `;
-          box.appendChild(btnWrap);
-
-          btnWrap.querySelector('#medStaffActivateBtn').onclick = openStaffSelfPasswordModal;
-        });
+          wrap.querySelector('#medEnterStaffModeBtn').onclick = () => {
+            staffModeActive = true;
+            syncAuthRoleVisibility();
+          };
+        }
       }
 
       function openStaffSelfPasswordModal() {
@@ -3429,7 +3485,6 @@
 
           try {
             if (window.firebase && firebase.auth) {
-              // Verify staff exists in Firestore before allowing account activation
               const col = role === 'representative' ? 'representatives' : 'receptionists';
               const field = identifier.includes('@') ? 'email' : 'phone';
               const snap = await window.db.collection(col).where(field, '==', identifier).get();
@@ -3458,10 +3513,11 @@
       }
 
       setInterval(() => {
-        cleanEnglishLabels();
-        mountStaffActivationLink();
-      }, 500);
+        cleanEnglishAndDoctorSecurity();
+        syncAuthRoleVisibility();
+      }, 400);
     })();
+
 
   </script>
 </body>
