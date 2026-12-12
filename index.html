@@ -3692,15 +3692,19 @@ window.getDocs = getDocs;
       const activeSoulRecords = [];
       let cacheLoading = false;
 
-      // 1. Save Doctor's Custom Booking Fields reliably to Firestore 'doctors' doc
+      // 1. Save Doctor's Custom Booking Fields to Firestore 'doctors' collection
       document.addEventListener('click', async function (e) {
         const btn = e.target.closest('button');
         if (!btn) return;
         const txt = (btn.textContent || '').trim();
         if (!txt.includes('Save Custom Booking Form')) return;
 
-        const builder = document.getElementById('doctorCustomFormBuilder') || btn.closest('.card, div');
-        const input = builder ? builder.querySelector('input[type="text"], textarea') : null;
+        // Find the input box right next to the button (even without explicit type="text")
+        const builder = document.getElementById('doctorCustomFormBuilder') || btn.closest('div');
+        let input = builder ? builder.querySelector('input:not([type="hidden"]):not([type="checkbox"]), textarea') : null;
+        if (!input && btn.parentElement) {
+          input = btn.parentElement.querySelector('input:not([type="hidden"]):not([type="checkbox"]), textarea');
+        }
         if (!input) return;
 
         const rawVal = (input.value || '').trim();
@@ -3711,28 +3715,37 @@ window.getDocs = getDocs;
         if (!window.db || !window.collection || !window.getDocs || !window.doc || !window.setDoc) return;
 
         try {
-          let targetDocId = null;
-          try {
-            if (typeof currentDoctorId !== 'undefined' && currentDoctorId) targetDocId = currentDoctorId;
-          } catch (_) {}
-
-          // Fallback: Match logged-in Doctor's email or UID in 'doctors' collection
           const user = window.auth && window.auth.currentUser;
           const snap = await window.getDocs(window.collection(window.db, 'doctors'));
-          snap.forEach(d => {
-            const data = d.data();
-            if (targetDocId && d.id === targetDocId) return;
-            if (user && (d.id === user.uid || data.uid === user.uid || (user.email && (data.email || '').toLowerCase() === user.email.toLowerCase()))) {
-              targetDocId = d.id;
-            }
-          });
+          let savedCount = 0;
 
-          if (targetDocId) {
-            await window.setDoc(window.doc(window.db, 'doctors', targetDocId), {
-              customBookingFields: fieldsList,
-              customFieldsRaw: rawVal
-            }, { merge: true });
-            await refreshDynamicCaches();
+          for (const d of snap.docs) {
+            const data = d.data();
+            const isMatch =
+              (typeof currentDoctorId !== 'undefined' && currentDoctorId && d.id === currentDoctorId) ||
+              (user && (d.id === user.uid || data.uid === user.uid || (user.email && (data.email || '').toLowerCase() === user.email.toLowerCase()))) ||
+              snap.size === 1;
+
+            if (isMatch) {
+              await window.setDoc(window.doc(window.db, 'doctors', d.id), {
+                customBookingFields: fieldsList,
+                customFieldsRaw: rawVal
+              }, { merge: true });
+              savedCount++;
+            }
+          }
+
+          await refreshDynamicCaches();
+
+          if (savedCount > 0) {
+            let syncBadge = builder.querySelector('.med-custom-sync-badge');
+            if (!syncBadge) {
+              syncBadge = document.createElement('span');
+              syncBadge.className = 'med-custom-sync-badge';
+              syncBadge.style.cssText = 'display:inline-block;margin-left:8px;font-size:11px;font-weight:700;color:#15803d;background:#dcfce7;padding:3px 8px;border-radius:6px;';
+              btn.parentElement.insertBefore(syncBadge, btn.nextSibling);
+            }
+            syncBadge.textContent = `✓ Synced (${fieldsList.length} fields)`;
           }
         } catch (err) {
           console.warn('Custom fields Firestore sync warning:', err);
@@ -3744,6 +3757,8 @@ window.getDocs = getDocs;
         cacheLoading = true;
         try {
           const docSnap = await window.getDocs(window.collection(window.db, 'doctors'));
+          let singleDocFields = null;
+
           docSnap.forEach(d => {
             const data = d.data();
             let fields = Array.isArray(data.customBookingFields) ? data.customBookingFields : [];
@@ -3760,7 +3775,14 @@ window.getDocs = getDocs;
               const normName = data.name.replace(/^dr\.?\s*/i, '').trim().toLowerCase();
               doctorCustomFieldsCache['name:' + normName] = fields;
             }
+            if (docSnap.size === 1) {
+              singleDocFields = fields;
+            }
           });
+
+          if (singleDocFields !== null) {
+            doctorCustomFieldsCache['__default__'] = singleDocFields;
+          }
 
           const repSnap = await window.getDocs(window.collection(window.db, 'representatives'));
           const freshSouls = [];
@@ -3783,6 +3805,22 @@ window.getDocs = getDocs;
         }
       }
 
+      function resolveFieldsForContext(contextText) {
+        const lowerCtx = (contextText || '').toLowerCase();
+        for (const key of Object.keys(doctorCustomFieldsCache)) {
+          if (key.startsWith('name:')) {
+            const docNamePart = key.replace('name:', '');
+            if (docNamePart && lowerCtx.includes(docNamePart)) {
+              return doctorCustomFieldsCache[key];
+            }
+          }
+        }
+        if (Array.isArray(doctorCustomFieldsCache['__default__'])) {
+          return doctorCustomFieldsCache['__default__'];
+        }
+        return null;
+      }
+
       function isValidSoulCodeForCard(codeVal, cardText) {
         const cleanCode = (codeVal || '').trim().toUpperCase();
         if (!cleanCode) return true;
@@ -3798,7 +3836,7 @@ window.getDocs = getDocs;
         const wrap = document.createElement('div');
         wrap.className = 'med-custom-booking-fields';
         wrap.dataset.scope = scopeKey;
-        wrap.style.cssText = 'background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:10px;margin:8px 0;';
+        wrap.style.cssText = 'background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:10px;margin:8px 0;text-align:left;';
 
         const title = document.createElement('div');
         title.style.cssText = 'font-size:12px;font-weight:700;color:#0369a1;margin-bottom:6px;';
@@ -3818,116 +3856,89 @@ window.getDocs = getDocs;
         return wrap;
       }
 
-      // 2. Inject Custom Fields & Clean "Soul No. (Optional)" Label + Validation
+      // 2. Inject Custom Fields directly into Patient & Receptionist Booking Forms (ID-independent)
       function renderDynamicFieldsOnBookingForms() {
-        // A. Patient Dashboard Doctor Cards
-        const patientDash = document.getElementById('patientDashboard');
-        if (patientDash && patientDash.offsetParent !== null) {
-          patientDash.querySelectorAll('input[placeholder*="SOUL CODE" i], input[placeholder*="SOUL NO." i]').forEach(codeInput => {
-            if (codeInput.placeholder !== 'Soul No. (Optional)') {
-              codeInput.placeholder = 'Soul No. (Optional)';
-            }
+        // A. Patient Booking Form (anchored directly on Soul No. input)
+        document.querySelectorAll('input[placeholder*="SOUL CODE" i], input[placeholder*="SOUL NO." i]').forEach(codeInput => {
+          if (codeInput.offsetParent === null) return;
 
-            const card = codeInput.closest('.card') || codeInput.parentElement?.parentElement;
-            if (!card) return;
-            const cardText = card.textContent || '';
+          if (codeInput.placeholder !== 'Soul No. (Optional)') {
+            codeInput.placeholder = 'Soul No. (Optional)';
+          }
 
-            if (!codeInput.dataset.soulGuardAttached) {
-              codeInput.dataset.soulGuardAttached = '1';
-              codeInput.addEventListener('blur', function () {
-                const raw = (codeInput.value || '').trim();
-                if (!raw) return;
-                codeInput.value = raw.toUpperCase();
-                if (!isValidSoulCodeForCard(codeInput.value, cardText)) {
-                  codeInput.value = '';
-                  let note = card.querySelector('.med-soul-invalid-note');
-                  if (!note) {
-                    note = document.createElement('div');
-                    note.className = 'med-soul-invalid-note';
-                    note.style.cssText = 'font-size:11px;color:#b45309;margin:-4px 0 6px 2px;';
-                    codeInput.parentElement.insertBefore(note, codeInput.nextSibling);
-                  }
-                  note.textContent = 'Invalid Soul No. ignored — you can continue normal booking.';
-                  setTimeout(() => note && note.remove(), 4000);
+          const formBox = codeInput.parentElement;
+          const outerCard = formBox?.parentElement || formBox;
+          const contextText = (outerCard ? outerCard.textContent : '') || document.body.innerText;
+
+          if (!codeInput.dataset.soulGuardAttached) {
+            codeInput.dataset.soulGuardAttached = '1';
+            codeInput.addEventListener('blur', function () {
+              const raw = (codeInput.value || '').trim();
+              if (!raw) return;
+              codeInput.value = raw.toUpperCase();
+              if (!isValidSoulCodeForCard(codeInput.value, contextText)) {
+                codeInput.value = '';
+                let note = formBox.querySelector('.med-soul-invalid-note');
+                if (!note) {
+                  note = document.createElement('div');
+                  note.className = 'med-soul-invalid-note';
+                  note.style.cssText = 'font-size:11px;color:#b45309;margin:-4px 0 6px 2px;';
+                  formBox.insertBefore(note, codeInput.nextSibling);
                 }
-              });
-            }
-
-            let matchedFields = null;
-            for (const key of Object.keys(doctorCustomFieldsCache)) {
-              if (key.startsWith('name:')) {
-                const docNamePart = key.replace('name:', '');
-                if (docNamePart && cardText.toLowerCase().includes(docNamePart)) {
-                  matchedFields = doctorCustomFieldsCache[key];
-                  break;
-                }
+                note.textContent = 'Invalid Soul No. ignored — you can continue normal booking.';
+                setTimeout(() => note && note.remove(), 4000);
               }
-            }
+            });
+          }
 
-            const existingWrap = card.querySelector('.med-custom-booking-fields');
-            if (!matchedFields || !matchedFields.length) {
-              if (existingWrap) existingWrap.remove();
-              return;
-            }
+          const matchedFields = resolveFieldsForContext(contextText);
+          const existingWrap = formBox.querySelector('.med-custom-booking-fields');
 
-            const signature = matchedFields.join('|');
-            if (existingWrap && existingWrap.dataset.sig === signature) return;
+          if (!matchedFields || !matchedFields.length) {
             if (existingWrap) existingWrap.remove();
-
-            const dynBlock = buildCustomFieldsContainer(matchedFields, 'patient');
-            dynBlock.dataset.sig = signature;
-
-            const symptomsInp = card.querySelector('input[placeholder*="Symptoms" i], input[placeholder*="Problem" i]');
-            if (symptomsInp && symptomsInp.parentElement) {
-              symptomsInp.parentElement.insertBefore(dynBlock, symptomsInp);
-            } else {
-              codeInput.parentElement.insertBefore(dynBlock, codeInput.nextSibling);
-            }
-          });
-        }
-
-        // B. Receptionist Dashboard Walk-in / Phone Booking Form
-        const recepDash = document.getElementById('receptionistDashboard');
-        if (recepDash && recepDash.offsetParent !== null) {
-          const dashText = recepDash.textContent || '';
-          let matchedFields = null;
-
-          try {
-            if (typeof currentUserData !== 'undefined' && currentUserData && currentUserData.doctorId && doctorCustomFieldsCache[currentUserData.doctorId]) {
-              matchedFields = doctorCustomFieldsCache[currentUserData.doctorId];
-            }
-          } catch (_) {}
-
-          if (!matchedFields) {
-            for (const key of Object.keys(doctorCustomFieldsCache)) {
-              if (key.startsWith('name:')) {
-                const docNamePart = key.replace('name:', '');
-                if (docNamePart && dashText.toLowerCase().includes(docNamePart)) {
-                  matchedFields = doctorCustomFieldsCache[key];
-                  break;
-                }
-              }
-            }
+            return;
           }
 
-          const confirmBtn = Array.from(recepDash.querySelectorAll('button')).find(
-            b => (b.textContent || '').includes('Confirm Clinic Appointment')
-          );
-          if (confirmBtn && confirmBtn.parentElement) {
-            const existingWrap = confirmBtn.parentElement.querySelector('.med-custom-booking-fields');
-            if (!matchedFields || !matchedFields.length) {
-              if (existingWrap) existingWrap.remove();
-            } else {
-              const signature = matchedFields.join('|');
-              if (!existingWrap || existingWrap.dataset.sig !== signature) {
-                if (existingWrap) existingWrap.remove();
-                const dynBlock = buildCustomFieldsContainer(matchedFields, 'receptionist');
-                dynBlock.dataset.sig = signature;
-                confirmBtn.parentElement.insertBefore(dynBlock, confirmBtn);
-              }
-            }
+          const signature = matchedFields.join('|');
+          if (existingWrap && existingWrap.dataset.sig === signature) return;
+          if (existingWrap) existingWrap.remove();
+
+          const dynBlock = buildCustomFieldsContainer(matchedFields, 'patient');
+          dynBlock.dataset.sig = signature;
+
+          const symptomsInp = formBox.querySelector('input[placeholder*="Symptoms" i], input[placeholder*="Problem" i]');
+          if (symptomsInp) {
+            formBox.insertBefore(dynBlock, symptomsInp);
+          } else {
+            formBox.insertBefore(dynBlock, codeInput.nextSibling);
           }
-        }
+        });
+
+        // B. Receptionist Walk-in / Phone Booking Form (anchored directly on Confirm Clinic Appointment button)
+        document.querySelectorAll('button').forEach(confirmBtn => {
+          if (confirmBtn.offsetParent === null) return;
+          if (!(confirmBtn.textContent || '').includes('Confirm Clinic Appointment')) return;
+
+          const formBox = confirmBtn.parentElement;
+          if (!formBox) return;
+
+          const contextText = (formBox.parentElement ? formBox.parentElement.textContent : '') || document.body.innerText;
+          const matchedFields = resolveFieldsForContext(contextText);
+          const existingWrap = formBox.querySelector('.med-custom-booking-fields');
+
+          if (!matchedFields || !matchedFields.length) {
+            if (existingWrap) existingWrap.remove();
+            return;
+          }
+
+          const signature = matchedFields.join('|');
+          if (existingWrap && existingWrap.dataset.sig === signature) return;
+          if (existingWrap) existingWrap.remove();
+
+          const dynBlock = buildCustomFieldsContainer(matchedFields, 'receptionist');
+          dynBlock.dataset.sig = signature;
+          formBox.insertBefore(dynBlock, confirmBtn);
+        });
       }
 
       // 3. Validate Soul No. & Capture Custom Field Values before Booking Submission
@@ -3937,7 +3948,7 @@ window.getDocs = getDocs;
         const label = (btn.textContent || '').trim();
         if (!label.includes('Verify & Confirm Appointment') && !label.includes('Confirm Clinic Appointment')) return;
 
-        const container = btn.closest('.card') || btn.parentElement;
+        const container = btn.parentElement?.parentElement || btn.parentElement;
         if (!container) return;
 
         const codeInput = container.querySelector('input[placeholder*="Soul No." i], input[placeholder*="SOUL CODE" i]');
@@ -3985,6 +3996,7 @@ window.getDocs = getDocs;
         fixDuplicateDoctorPrefix();
       }, 450);
     })();
+
 
   </script>
 </body>
