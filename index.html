@@ -3688,7 +3688,11 @@ window.getDocs = getDocs;
     // MODULE 5: DYNAMIC CUSTOM BOOKING FIELDS, SOUL NO. GUARD & DR. PREFIX FIX
     // =========================================================================
     (function setupDynamicCustomFieldsAndUiPolish() {
-      // 1. Save Doctor's Custom Booking Fields directly to Firestore 'doctors/{doctorId}'
+      const doctorCustomFieldsCache = {};
+      const activeSoulRecords = [];
+      let cacheLoading = false;
+
+      // 1. Save Doctor's Custom Booking Fields reliably to Firestore 'doctors' doc
       document.addEventListener('click', async function (e) {
         const btn = e.target.closest('button');
         if (!btn) return;
@@ -3704,29 +3708,41 @@ window.getDocs = getDocs;
           ? rawVal.split(',').map(s => s.trim()).filter(Boolean)
           : [];
 
-        const docId = window.currentDoctorId || (window.auth && window.auth.currentUser && window.auth.currentUser.uid);
-        if (!docId || !window.db || !window.doc || !window.setDoc) return;
+        if (!window.db || !window.collection || !window.getDocs || !window.doc || !window.setDoc) return;
 
         try {
-          await window.setDoc(window.doc(window.db, 'doctors', docId), {
-            customBookingFields: fieldsList,
-            customFieldsRaw: rawVal
-          }, { merge: true });
+          let targetDocId = null;
+          try {
+            if (typeof currentDoctorId !== 'undefined' && currentDoctorId) targetDocId = currentDoctorId;
+          } catch (_) {}
+
+          // Fallback: Match logged-in Doctor's email or UID in 'doctors' collection
+          const user = window.auth && window.auth.currentUser;
+          const snap = await window.getDocs(window.collection(window.db, 'doctors'));
+          snap.forEach(d => {
+            const data = d.data();
+            if (targetDocId && d.id === targetDocId) return;
+            if (user && (d.id === user.uid || data.uid === user.uid || (user.email && (data.email || '').toLowerCase() === user.email.toLowerCase()))) {
+              targetDocId = d.id;
+            }
+          });
+
+          if (targetDocId) {
+            await window.setDoc(window.doc(window.db, 'doctors', targetDocId), {
+              customBookingFields: fieldsList,
+              customFieldsRaw: rawVal
+            }, { merge: true });
+            await refreshDynamicCaches();
+          }
         } catch (err) {
           console.warn('Custom fields Firestore sync warning:', err);
         }
       }, true);
 
-      // Caches for Doctor Custom Fields & Active Soul Numbers
-      const doctorCustomFieldsCache = {};
-      const activeSoulRecords = [];
-      let cacheLoading = false;
-
       async function refreshDynamicCaches() {
         if (cacheLoading || !window.db || !window.collection || !window.getDocs) return;
         cacheLoading = true;
         try {
-          // A. Load Doctor Custom Booking Fields
           const docSnap = await window.getDocs(window.collection(window.db, 'doctors'));
           docSnap.forEach(d => {
             const data = d.data();
@@ -3746,7 +3762,6 @@ window.getDocs = getDocs;
             }
           });
 
-          // B. Load Active Approved Soul Numbers for Live Validation
           const repSnap = await window.getDocs(window.collection(window.db, 'representatives'));
           const freshSouls = [];
           repSnap.forEach(d => {
@@ -3768,11 +3783,10 @@ window.getDocs = getDocs;
         }
       }
 
-      // Helper: Validate Soul No. against Active Representatives for that Doctor
       function isValidSoulCodeForCard(codeVal, cardText) {
         const cleanCode = (codeVal || '').trim().toUpperCase();
-        if (!cleanCode) return true; // Empty is valid since field is optional
-        if (!activeSoulRecords.length) return true; // Skip check if cache hasn't loaded yet
+        if (!cleanCode) return true;
+        if (!activeSoulRecords.length) return true;
         const lowerCard = (cardText || '').toLowerCase();
         return activeSoulRecords.some(rec => {
           if (rec.soulCode !== cleanCode) return false;
@@ -3780,7 +3794,6 @@ window.getDocs = getDocs;
         });
       }
 
-      // Helper: Build dynamic inputs HTML block
       function buildCustomFieldsContainer(fields, scopeKey) {
         const wrap = document.createElement('div');
         wrap.className = 'med-custom-booking-fields';
@@ -3810,8 +3823,7 @@ window.getDocs = getDocs;
         // A. Patient Dashboard Doctor Cards
         const patientDash = document.getElementById('patientDashboard');
         if (patientDash && patientDash.offsetParent !== null) {
-          patientDash.querySelectorAll('input[placeholder*="SOUL CODE" i], input[placeholder*="Referral / Privilege Code" i], input[placeholder*="Soul No." i]').forEach(codeInput => {
-            // Set clean stealth label: "Soul No. (Optional)"
+          patientDash.querySelectorAll('input[placeholder*="SOUL CODE" i], input[placeholder*="SOUL NO." i]').forEach(codeInput => {
             if (codeInput.placeholder !== 'Soul No. (Optional)') {
               codeInput.placeholder = 'Soul No. (Optional)';
             }
@@ -3820,7 +3832,6 @@ window.getDocs = getDocs;
             if (!card) return;
             const cardText = card.textContent || '';
 
-            // Attach live blur/change guard so accidental/random numbers don't stick
             if (!codeInput.dataset.soulGuardAttached) {
               codeInput.dataset.soulGuardAttached = '1';
               codeInput.addEventListener('blur', function () {
@@ -3842,7 +3853,6 @@ window.getDocs = getDocs;
               });
             }
 
-            // Match Doctor's Custom Booking Fields
             let matchedFields = null;
             for (const key of Object.keys(doctorCustomFieldsCache)) {
               if (key.startsWith('name:')) {
@@ -3882,9 +3892,13 @@ window.getDocs = getDocs;
           const dashText = recepDash.textContent || '';
           let matchedFields = null;
 
-          if (typeof currentUserData !== 'undefined' && currentUserData && currentUserData.doctorId && doctorCustomFieldsCache[currentUserData.doctorId]) {
-            matchedFields = doctorCustomFieldsCache[currentUserData.doctorId];
-          } else {
+          try {
+            if (typeof currentUserData !== 'undefined' && currentUserData && currentUserData.doctorId && doctorCustomFieldsCache[currentUserData.doctorId]) {
+              matchedFields = doctorCustomFieldsCache[currentUserData.doctorId];
+            }
+          } catch (_) {}
+
+          if (!matchedFields) {
             for (const key of Object.keys(doctorCustomFieldsCache)) {
               if (key.startsWith('name:')) {
                 const docNamePart = key.replace('name:', '');
@@ -3926,7 +3940,6 @@ window.getDocs = getDocs;
         const container = btn.closest('.card') || btn.parentElement;
         if (!container) return;
 
-        // Clean any invalid Soul No. right before submission so random entries never save
         const codeInput = container.querySelector('input[placeholder*="Soul No." i], input[placeholder*="SOUL CODE" i]');
         if (codeInput && codeInput.value.trim()) {
           codeInput.value = codeInput.value.trim().toUpperCase();
@@ -3935,7 +3948,6 @@ window.getDocs = getDocs;
           }
         }
 
-        // Append filled custom fields into Symptoms/Problem field
         const dynInputs = Array.from(container.querySelectorAll('.med-dyn-field-input'));
         if (!dynInputs.length) return;
 
