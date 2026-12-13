@@ -139,10 +139,10 @@
         <button type="button" id="tabRegister" class="auth-tab" onclick="setAuthMode('register')">Register</button>
       </div>
 
-      <label>Select Role</label>
+           <label>Select Role</label>
       <select id="roleSelect" onchange="updateAuthFields()">
         <option value="patient">Patient (Mobile Login)</option>
-        <option value="doctor">Doctor / Clinic / Staff</option>
+        <option value="doctor">Doctor / Clinic</option>
       </select>
 
       <div id="nameWrap" class="hidden">
@@ -155,7 +155,7 @@
 
       <div id="emailPassWrap" class="hidden">
         <input type="email" id="email" placeholder="Registered Email Address *" />
-        <input type="password" id="password" placeholder="Password / Staff Code *" />
+        <input type="password" id="password" placeholder="Password *" />
       </div>
 
       <!-- Doctor Registration Fields -->
@@ -169,15 +169,10 @@
         <input type="url" id="photoUrl" placeholder="Doctor Photo URL (Optional)" />
         <input type="text" id="regNumber" placeholder="Medical Registration Number *" />
         <input type="number" id="fee" placeholder="Consultation Fee (₹) *" />
-        <label style="display:flex; align-items:center; gap:6px; margin:6px 0;">
-          <input type="checkbox" id="regSoulOptIn" style="width:auto; margin:0;" onchange="document.getElementById('regSoulLimitWrap').classList.toggle('hidden', !this.checked)" />
-          Opt-in for Soul Partners (Field Representatives)
-        </label>
-        <div id="regSoulLimitWrap" class="hidden">
-          <input type="number" id="regSoulLimit" placeholder="Requested Representative Limit (e.g. 2)" min="1" max="50" />
+        <div style="font-size:11px; color:#0f766e; background:#f0fdfa; padding:7px 9px; border-radius:7px; border:1px solid #99f6e4; margin-bottom:8px;">
+          Note: Upon Admin verification, a one-time password setup link will be sent directly to your registered Email ID.
         </div>
       </div>
-
       <div id="messageBox" style="font-size:12px; font-weight:600; color:#dc2626; margin-bottom:8px;"></div>
       <button type="button" id="authSubmitBtn" class="btn-primary" onclick="handleAuth()">Continue</button>
       <div id="forgotWrap" class="hidden" style="text-align:center; margin-top:8px;">
@@ -647,7 +642,7 @@
       updateAuthFields();
     };
 
-    window.updateAuthFields = function() {
+        window.updateAuthFields = function() {
       const role = document.getElementById("roleSelect").value;
       const isReg = authMode === "register";
       document.getElementById("nameWrap").classList.toggle("hidden", !isReg);
@@ -655,26 +650,15 @@
       document.getElementById("emailPassWrap").classList.toggle("hidden", role === "patient");
       document.getElementById("doctorRegFields").classList.toggle("hidden", !(role === "doctor" && isReg));
       document.getElementById("forgotWrap").classList.toggle("hidden", role === "patient" || isReg);
+
+      const passInp = document.getElementById("password");
+      if (passInp) {
+        // Doctor registration par password hide rahega; Admin approval par email link jayega
+        passInp.classList.toggle("hidden", role === "doctor" && isReg);
+        passInp.placeholder = "Password *";
+      }
     };
     updateAuthFields();
-
-    window.forgotPassword = async function() {
-      const msg = document.getElementById("messageBox");
-      const email = document.getElementById("email").value.trim();
-      if (!email) {
-        msg.style.color = "#dc2626";
-        msg.innerText = "Please enter your registered Email Address first, then click Forgot Password.";
-        return;
-      }
-      try {
-        await sendPasswordResetEmail(auth, email);
-        msg.style.color = "#16a34a";
-        msg.innerText = "Password reset link sent to your email! (Check Spam folder too)";
-      } catch (e) {
-        msg.style.color = "#dc2626";
-        msg.innerText = "Error: " + e.message;
-      }
-    };
 
     window.handleAuth = async function() {
       const msg = document.getElementById("messageBox");
@@ -713,19 +697,17 @@
           msg.innerText = "";
           return;
         }
-    // Doctor / Admin / Staff Auth
+
+        // Doctor / Admin / Staff Auth
         const email = document.getElementById("email").value.trim().toLowerCase();
         const password = document.getElementById("password").value.trim();
-        if (!email || !password) return (msg.innerText = "Please enter Email and Password / Staff Code.");
 
         if (authMode === "register") {
-          const isAlphaNumeric = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@$!%*#?&]{6,}$/.test(password);
-          if (!isAlphaNumeric) {
-            return (msg.innerText = "Password must be alphanumeric (min 6 characters with letters & numbers, e.g., Doc@123).");
-          }
           const name = document.getElementById("fullName").value.trim();
-          const phone = document.getElementById("phone").value.trim();
-          if (!name || phone.length < 10) return (msg.innerText = "Please enter Name and 10-digit WhatsApp number.");
+          const phone = document.getElementById("phone").value.replace(/\D/g, "").slice(-10);
+          if (!email || !name || phone.length !== 10) {
+            return (msg.innerText = "Please enter Full Name, 10-digit Mobile Number, and Email Address.");
+          }
           const specialization = document.getElementById("specialization").value.trim();
           const experience = document.getElementById("experience").value.trim();
           const clinicName = document.getElementById("clinicName").value.trim();
@@ -735,64 +717,38 @@
           const regNumber = document.getElementById("regNumber").value.trim();
           const fee = document.getElementById("fee").value.trim();
           if (!specialization || !clinicName || !clinicAddress || !regNumber || !fee) {
-            return (msg.innerText = "Please fill in all required Doctor details (including Clinic Address).");
+            return (msg.innerText = "Please fill in all required Doctor details.");
           }
-          const soulOptIn = document.getElementById("regSoulOptIn")?.checked || false;
-          const soulReqLimit = soulOptIn ? Number(document.getElementById("regSoulLimit")?.value || 1) : 0;
 
-          const cred = await createUserWithEmailAndPassword(auth, email, password);
-          await setDoc(doc(db, "users", cred.user.uid), {
+          // Duplicate email check
+          const dupSnap = await getDocs(query(collection(db, "users"), where("email", "==", email)));
+          if (!dupSnap.empty) {
+            return (msg.innerText = "This Email is already registered. Please Login or use Forgot Password.");
+          }
+
+          await addDoc(collection(db, "users"), {
             name, phone, email, role: "doctor",
             specialization, experience, clinicName, clinicAddress,
             mapLink, photoUrl, regNumber, fee, followupDays: 15,
             startTime: "9:00 AM", endTime: "8:00 PM", offDays: [], holidays: "",
             approved: false, unavailableSlots: {},
-            soulOptIn, soulReqLimit, soulApproved: false, soulMaxLimit: 0,
-            adminDocCutPct: 0, adminRepCutPct: 0
+            soulOptIn: false, soulReqLimit: 0, soulApproved: false, soulMaxLimit: 0,
+            adminDocCutPct: 0, adminRepCutPct: 0,
+            createdAt: new Date().toISOString()
           });
-        } else {
-          try {
-            await signInWithEmailAndPassword(auth, email, password);
-          } catch (authErr) {
-            const staffCode = password.toUpperCase();
-            // 1. Check Representative (Email + Soul Code or Mobile)
-            const allRepsSnap = await getDocs(collection(db, "representatives"));
-            const repDoc = allRepsSnap.docs.find(d => {
-              const r = d.data();
-              const rEmail = (r.repEmail || r.email || "").trim().toLowerCase();
-              const rCode = (r.soulCode || "").trim().toUpperCase();
-              const rPhone = (r.repPhone || r.phone || "").trim();
-              return rEmail === email && (staffCode === rCode || password === rPhone);
-            });
-            if (repDoc) {
-              const repData = repDoc.data();
-              if (!repData.approved) return (msg.innerText = "Your Representative Soul Code is pending Admin Approval.");
-              localStorage.setItem("mc_staff_session", JSON.stringify({ role: "representative", id: repDoc.id, name: repData.repName, ...repData }));
-              msg.innerText = "";
-              loadStaffSession();
-              return;
-            }
 
-            // 2. Check Receptionist (Email + Reception Code)
-            const recSnap = await getDocs(query(collection(db, "receptionists"), where("email", "==", email), where("recCode", "==", staffCode)));
-            if (!recSnap.empty) {
-              const recDoc = recSnap.docs[0];
-              const recData = recDoc.data();
-              if (!recData.approved) return (msg.innerText = "Your Receptionist profile is pending Admin Approval.");
-              localStorage.setItem("mc_staff_session", JSON.stringify({ role: "receptionist", id: recDoc.id, ...recData }));
-              msg.innerText = "";
-              loadStaffSession();
-              return;
-            }
-            throw authErr;
-          }
+          msg.style.color = "#16a34a";
+          msg.innerText = "Registration submitted! Once Admin approves, a one-time password setup link will be sent to your email.";
+          return;
         }
+
+        if (!email || !password) return (msg.innerText = "Please enter Email and Password.");
+        await signInWithEmailAndPassword(auth, email, password);
         msg.innerText = "";
       } catch (e) {
         msg.innerText = e.message;
       }
     };
-
     window.logoutUser = async function() {
       localStorage.removeItem("mc_staff_session");
       await signOut(auth);
@@ -876,6 +832,11 @@
       } else if (d.role === "representative") {
         showDashboardShell(d.name || d.repName, "REPRESENTATIVE", "representativeDashboard");
         loadRepresentativeDashboard();
+      } else if (d.role === "receptionist") {
+        showDashboardShell(d.name, "RECEPTIONIST", "receptionistDashboard");
+        const rdt = document.getElementById("recBookingDate");
+        if (rdt && !rdt.value) rdt.value = todayStr();
+        loadReceptionistDashboard();
       } else if (d.role === "admin") {
         showDashboardShell(d.name, "ADMIN", "adminDashboard");
         const adt = document.getElementById("adminManageDate");
@@ -1953,7 +1914,55 @@
     };
 
     // ==================== ADMIN DASHBOARD ====================
-    window.toggleApprove = async function(id, st) { await updateDoc(doc(db, "users", id), { approved: !st }); loadAdminData(); };
+        // Secondary Auth se Admin ko logout kiye bina naye user ka Auth account banakar Password Setup Link bhejein
+    async function sendOneTimePasswordLink(targetEmail, profilePayload) {
+      const cleanEmail = (targetEmail || "").trim().toLowerCase();
+      if (!cleanEmail || !cleanEmail.includes("@")) return false;
+
+      const secApp = initializeApp(firebaseConfig, "Provision_" + Date.now());
+      const secAuth = getAuth(secApp);
+      const tempPass = "Med#" + Math.random().toString(36).slice(2, 10) + "9Z!";
+      let createdUid = null;
+
+      try {
+        const cred = await createUserWithEmailAndPassword(secAuth, cleanEmail, tempPass);
+        createdUid = cred.user.uid;
+      } catch (err) {
+        if (err.code !== "auth/email-already-in-use") throw err;
+      }
+
+      if (createdUid && profilePayload) {
+        await setDoc(doc(db, "users", createdUid), {
+          ...profilePayload,
+          email: cleanEmail,
+          approved: true,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+      }
+
+      await sendPasswordResetEmail(secAuth, cleanEmail);
+      await signOut(secAuth);
+      return true;
+    }
+
+    window.toggleApprove = async function(id, st) {
+      const nextState = !st;
+      const userSnap = await getDoc(doc(db, "users", id));
+      const uData = userSnap.data() || {};
+
+      await updateDoc(doc(db, "users", id), { approved: nextState });
+
+      if (nextState && uData.email) {
+        try {
+          await sendOneTimePasswordLink(uData.email, { ...uData, role: "doctor" });
+          alert(`Doctor Approved! One-time password setup link sent to: ${uData.email}`);
+        } catch (err) {
+          alert("Doctor Approved, but email link failed: " + err.message);
+        }
+      }
+      loadAdminData();
+    };
+
     window.delDoc = async function(id, name) { if (confirm(`Delete ${name}?`)) { await deleteDoc(doc(db, "users", id)); loadAdminData(); } };
 
     window.openAdminDoctorEdit = async function(docId) {
@@ -2214,19 +2223,67 @@
       panel.innerHTML = html;
     };
 
-    window.toggleRepApprove = async function(repId, currSt, docId, docName) {
-      await updateDoc(doc(db, "representatives", repId), { approved: !currSt });
+       window.toggleRepApprove = async function(repId, currSt, docId, docName) {
+      const nextState = !currSt;
+      const repSnap = await getDoc(doc(db, "representatives", repId));
+      const rData = repSnap.data() || {};
+
+      await updateDoc(doc(db, "representatives", repId), { approved: nextState });
+
+      const repEmail = (rData.repEmail || rData.email || "").trim().toLowerCase();
+      if (nextState && repEmail) {
+        try {
+          await sendOneTimePasswordLink(repEmail, {
+            name: rData.repName || "Representative",
+            repName: rData.repName || "Representative",
+            phone: rData.repPhone || "",
+            role: "representative",
+            soulCode: rData.soulCode || "",
+            doctorId: rData.doctorId || "",
+            doctorName: rData.doctorName || ""
+          });
+          alert(`Representative Approved! One-time password setup link sent to: ${repEmail}`);
+        } catch (err) {
+          alert("Representative Approved, but email link failed: " + err.message);
+        }
+      }
+
       const panel = document.getElementById(`docRepsPanel_${docId}`);
       if (panel) panel.classList.add("hidden");
       toggleDocRepsPanel(docId, docName || "");
     };
 
     window.toggleRecApprove = async function(recId, curr, docId, docName) {
-      await updateDoc(doc(db, "receptionists", recId), { approved: !curr });
+      const nextState = !curr;
+      const recSnap = await getDoc(doc(db, "receptionists", recId));
+      const rcData = recSnap.data() || {};
+
+      await updateDoc(doc(db, "receptionists", recId), { approved: nextState });
+
+      const recEmail = (rcData.email || "").trim().toLowerCase();
+      if (nextState && recEmail) {
+        try {
+          await sendOneTimePasswordLink(recEmail, {
+            name: rcData.name || "Receptionist",
+            phone: rcData.phone || "",
+            role: "receptionist",
+            doctorId: rcData.doctorId || "",
+            doctorName: rcData.doctorName || "",
+            clinicName: rcData.clinicName || "",
+            clinicUpiId: rcData.clinicUpiId || "",
+            recCode: rcData.recCode || ""
+          });
+          alert(`Receptionist Approved! One-time password setup link sent to: ${recEmail}`);
+        } catch (err) {
+          alert("Receptionist Approved, but email link failed: " + err.message);
+        }
+      }
+
       const panel = document.getElementById(`docRepsPanel_${docId}`);
       if (panel) panel.classList.add("hidden");
       toggleDocRepsPanel(docId, docName);
     };
+ 
 
     window.deleteReceptionist = async function(recId, by, docId, docName) {
       if (!confirm("Remove this receptionist?")) return;
