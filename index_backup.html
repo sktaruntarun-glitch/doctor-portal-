@@ -767,7 +767,24 @@
         msg.innerText = e.message;
       }
     };
-
+    window.forgotPassword = async function() {
+      const emailEl = document.getElementById("email") || document.getElementById("emailInput") || document.getElementById("authEmail");
+      const email = (emailEl?.value || "").trim().toLowerCase();
+      const msg = document.getElementById("messageBox");
+      if (!email || !email.includes("@")) {
+        msg.style.color = "#dc2626";
+        msg.innerText = "Pehle upar Email box mein apna registered Email ID likhein.";
+        return;
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        msg.style.color = "#16a34a";
+        msg.innerText = `Password reset link ${email} par bhej diya gaya hai! (Spam folder bhi check karein)`;
+      } catch (e) {
+        msg.style.color = "#dc2626";
+        msg.innerText = e.message;
+      }
+    };
     window.logoutUser = async function() {
       localStorage.removeItem("mc_staff_session");
       await signOut(auth);
