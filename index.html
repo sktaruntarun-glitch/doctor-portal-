@@ -1935,20 +1935,28 @@
         </div>
       `).join("");
     };
-
-    window.confirmRepPayoutReceived = async function(payoutId, soulCode) {
-      if (!confirm("Kya aapko bank/UPI mein yeh payment mil gaya hai?")) return;
-      await updateDoc(doc(db, "rep_payouts", payoutId), { status: "Verified", verifiedAt: new Date().toISOString() });
-      const snap = await getDocs(query(collection(db, "appointments"), where("soulCode", "==", soulCode)));
-      for (const d of snap.docs) {
-        if (d.data().status === "Completed" && d.data().settlementStatus !== "Settled") {
-          await updateDoc(doc(db, "appointments", d.id), { settlementStatus: "Settled", settledAt: new Date().toISOString() });
+        window.confirmRepPayoutReceived = async function(payoutId, soulCode) {
+      if (!confirm("Kya aapko bank/UPI mein yeh payment mil gaya hai? (Confirm karne ke baad Admin final approval karega)")) return;
+      try {
+        await updateDoc(doc(db, "rep_payouts", payoutId), {
+          status: "Verified",
+          verifiedAt: new Date().toISOString()
+        });
+        const snap = await getDocs(query(collection(db, "appointments"), where("soulCode", "==", soulCode)));
+        for (const d of snap.docs) {
+          if (d.data().status === "Completed" && d.data().settlementStatus !== "Settled") {
+            await updateDoc(doc(db, "appointments", d.id), {
+              settlementStatus: "PendingAdmin",
+              repConfirmedAt: new Date().toISOString()
+            });
+          }
         }
+        alert("Payment receipt confirm ho gaya! Ab Admin ke final verification ke baad hi yeh Settled hoga.");
+        loadRepresentativeDashboard();
+      } catch (e) {
+        alert("Error: " + e.message);
       }
-      alert("Payment Verified! Status updated to Settled.");
-      loadRepresentativeDashboard();
     };
-
     // ==================== ADMIN DASHBOARD ====================
         // Secondary Auth se Admin ko logout kiye bina naye user ka Auth account banakar Password Setup Link bhejein
     async function sendOneTimePasswordLink(targetEmail, profilePayload) {
