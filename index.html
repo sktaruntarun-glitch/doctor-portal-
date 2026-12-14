@@ -4,58 +4,110 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f294a" />
-    <title>AtharvaConnect — Smart Clinic &amp; Appointment System</title>
+  <title>AtharvaConnect — Smart Clinic &amp; Appointment System</title>
 
   <style>
     :root {
       --primary: #1d4ed8;
       --primary-dark: #0f294a;
       --accent: #0d9488;
+      --gold: #f59e0b;
       --success: #16a34a;
       --warning: #d97706;
       --danger: #dc2626;
-      --bg: #f1f5f9;
+      --bg: #eef2f7;
       --card: #ffffff;
       --text: #0f172a;
       --muted: #64748b;
       --border: #e2e8f0;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #dbeafe 0%, #eef2f7 42%, #f8fafc 100%);
+      color: var(--text);
+      padding-bottom: 40px;
+      min-height: 100vh;
+    }
     .hidden { display: none !important; }
 
     /* Top Header */
     .topbar {
-      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
-      color: #fff; padding: 14px 16px; display: flex; justify-content: space-between;
+      background: linear-gradient(135deg, #0b1f3a 0%, #0f294a 55%, #1d4ed8 100%);
+      color: #fff; padding: 12px 16px; display: flex; justify-content: space-between;
       align-items: center; position: sticky; top: 0; z-index: 100;
-      box-shadow: 0 2px 10px rgba(15, 41, 74, 0.2);
+      box-shadow: 0 4px 16px rgba(15, 41, 74, 0.22);
+      border-bottom: 1px solid rgba(251, 191, 36, 0.25);
     }
-    .topbar-brand { font-size: 18px; font-weight: 800; letter-spacing: -0.3px; }
-    .topbar-sub { font-size: 11px; opacity: 0.85; }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; }
+    .brand-logo-box {
+      width: 40px; height: 40px; border-radius: 11px; flex-shrink: 0;
+      background: linear-gradient(145deg, #1e3a8a, #0b1f3a);
+      border: 1.5px solid rgba(251, 191, 36, 0.65);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+    }
+    .topbar-brand { font-size: 18px; font-weight: 800; letter-spacing: -0.2px; line-height: 1.15; }
+    .topbar-sub { font-size: 11px; color: #cbd5e1; }
     .container { max-width: 760px; margin: 0 auto; padding: 14px; }
+
+    /* Hero Banner inside Auth */
+    .hero-banner {
+      background: linear-gradient(135deg, #0f294a 0%, #1e40af 100%);
+      color: #fff; border-radius: 16px; padding: 16px; margin-bottom: 14px;
+      box-shadow: 0 8px 22px rgba(15, 41, 74, 0.16);
+      position: relative; overflow: hidden;
+    }
+    .hero-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .hero-pill {
+      background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #f8fafc; font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 999px;
+    }
+
+    /* Feature Highlights Grid */
+    .feature-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px;
+    }
+    .feature-card {
+      background: #ffffff; border: 1px solid #dbeafe; border-radius: 12px;
+      padding: 11px 9px; text-align: center;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .feature-icon {
+      width: 32px; height: 32px; border-radius: 9px; margin: 0 auto 6px;
+      display: flex; align-items: center; justify-content: center; font-size: 16px;
+    }
+    .feature-title { font-size: 11.5px; font-weight: 800; color: var(--primary-dark); line-height: 1.25; }
+    .feature-desc { font-size: 10.5px; color: var(--muted); margin-top: 3px; line-height: 1.3; }
 
     /* Cards & Forms */
     .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
-      padding: 14px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; margin-bottom: 12px; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
     }
     .section-title { font-size: 15px; font-weight: 800; color: var(--primary-dark); margin: 0 0 10px; }
     input, select, textarea {
-      width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 9px;
-      font-size: 14px; margin-bottom: 9px; background: #fff; color: var(--text);
+      width: 100%; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 10px;
+      font-size: 14px; margin-bottom: 10px; background: #f8fafc; color: var(--text);
+      transition: all 0.15s;
     }
-    input:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.12); }
-    label { font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px; }
+    input:focus, select:focus {
+      outline: none; background: #fff; border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+    }
+    label { font-size: 12px; font-weight: 700; color: #334155; display: block; margin-bottom: 4px; }
 
     /* Buttons */
     button, .btn-wa, .btn-map {
-      border: none; border-radius: 9px; padding: 10px 14px; font-size: 13px; font-weight: 700;
+      border: none; border-radius: 10px; padding: 11px 14px; font-size: 13.5px; font-weight: 700;
       cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
-      gap: 5px; text-decoration: none; transition: opacity 0.15s;
+      gap: 5px; text-decoration: none; transition: transform 0.1s, opacity 0.15s;
     }
-    button:active { opacity: 0.85; }
-    .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+    button:active { transform: scale(0.99); opacity: 0.9; }
+    .btn-primary {
+      background: linear-gradient(135deg, #1d4ed8, #0f294a); color: #fff; width: 100%;
+      box-shadow: 0 4px 12px rgba(29, 78, 216, 0.25);
+    }
     .btn-success { background: var(--success); color: #fff; }
     .btn-warning { background: var(--warning); color: #fff; }
     .btn-danger { background: var(--danger); color: #fff; }
@@ -74,9 +126,9 @@
     .badge-cancelled { background: #fee2e2; color: #991b1b; }
 
     /* Auth Tabs */
-    .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #e2e8f0; padding: 4px; border-radius: 10px; margin-bottom: 12px; }
-    .auth-tab { background: transparent; color: #475569; padding: 8px; border-radius: 8px; font-weight: 700; }
-    .auth-tab.active { background: #fff; color: var(--primary-dark); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #e2e8f0; padding: 4px; border-radius: 11px; margin-bottom: 14px; }
+    .auth-tab { background: transparent; color: #475569; padding: 9px; border-radius: 8px; font-weight: 700; }
+    .auth-tab.active { background: #fff; color: var(--primary-dark); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
 
     /* Doctor Header */
     .doc-header { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 10px; }
@@ -118,11 +170,37 @@
   </style>
 </head>
 <body>
-    <!-- TOP BAR -->
+  <!-- TOP BAR WITH CUSTOM GANESH-MEDICAL EMBLEM -->
   <div class="topbar">
-    <div>
-      <div class="topbar-brand">AtharvaConnect</div>
-      <div class="topbar-sub">Smart Clinic &amp; Appointment Portal</div>
+    <div class="brand-wrap">
+      <div class="brand-logo-box" title="AtharvaConnect">
+        <svg width="30" height="30" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="goldGrad" x1="12" y1="8" x2="52" y2="58" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#fde68a"/>
+              <stop offset="50%" stop-color="#f59e0b"/>
+              <stop offset="100%" stop-color="#d97706"/>
+            </linearGradient>
+          </defs>
+          <!-- Tilak -->
+          <path d="M32 9V16M29 11.5C29 13.5 35 13.5 35 11.5" stroke="url(#goldGrad)" stroke-width="2.2" stroke-linecap="round"/>
+          <!-- Crown & Forehead Curve -->
+          <path d="M21 21C23 15 39 14 42 22C44 27 42 33 36 36C30 39 27 42 31 46C34 49 38 47 36 44" stroke="url(#goldGrad)" stroke-width="3.2" stroke-linecap="round"/>
+          <!-- Left Ear -->
+          <path d="M20 22C13 21 11 29 16 33C19 35 21 33 21 30" stroke="url(#goldGrad)" stroke-width="2.6" stroke-linecap="round"/>
+          <!-- Right Ear -->
+          <path d="M43 22C50 21 52 29 47 33C44 35 42 33 42 30" stroke="url(#goldGrad)" stroke-width="2.6" stroke-linecap="round"/>
+          <!-- Medical Caduceus Staff & Coils formed below trunk -->
+          <line x1="32" y1="35" x2="32" y2="58" stroke="url(#goldGrad)" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M25 49C28 46 36 46 39 49M26 54C29 51 35 51 38 54" stroke="url(#goldGrad)" stroke-width="2.2" stroke-linecap="round"/>
+          <!-- Medical Plus Accent -->
+          <path d="M49 12V18M46 15H52" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <div class="topbar-brand">AtharvaConnect</div>
+        <div class="topbar-sub">Smart Clinic &amp; Appointment Portal</div>
+      </div>
     </div>
     <div id="userTopActions" class="hidden" style="text-align:right;">
       <div style="font-size:12px; font-weight:700;"><span id="welcomeName">User</span> <span id="welcomeRole" class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">ROLE</span></div>
@@ -133,53 +211,96 @@
   <div class="container">
 
     <!-- ==================== 1. AUTH SECTION ==================== -->
-    <div id="authSection" class="card" style="max-width:460px; margin:16px auto;">
-      <h2 id="authTitle" style="margin:0 0 10px; text-align:center; color:var(--primary-dark);">Login to AtharvaConnect</h2>
-      <div class="auth-tabs">
-        <button type="button" id="tabLogin" class="auth-tab active" onclick="setAuthMode('login')">Login</button>
-        <button type="button" id="tabRegister" class="auth-tab" onclick="setAuthMode('register')">Register</button>
-      </div>
-
-           <label>Select Role</label>
-      <select id="roleSelect" onchange="updateAuthFields()">
-        <option value="patient">Patient (Mobile Login)</option>
-        <option value="doctor">Doctor / Clinic</option>
-      </select>
-
-      <div id="nameWrap" class="hidden">
-        <input type="text" id="fullName" placeholder="Full Name *" />
-      </div>
-
-      <div id="phoneWrap">
-        <input type="tel" id="phone" placeholder="10-Digit Mobile / WhatsApp Number *" maxlength="10" />
-      </div>
-
-      <div id="emailPassWrap" class="hidden">
-        <input type="email" id="email" placeholder="Registered Email Address *" />
-        <input type="password" id="password" placeholder="Password *" />
-      </div>
-
-      <!-- Doctor Registration Fields -->
-      <div id="doctorRegFields" class="hidden" style="border-top:1px dashed #cbd5e1; padding-top:10px; margin-top:4px;">
-        <div style="font-size:12px; font-weight:700; color:var(--primary); margin-bottom:6px;">Doctor &amp; Clinic Verification Details</div>
-        <input type="text" id="specialization" placeholder="Degree / Specialization (e.g. MBBS, MD, BHMS) *" />
-        <input type="text" id="experience" placeholder="Experience (e.g. 10 Years)" />
-        <input type="text" id="clinicName" placeholder="Clinic / Hospital / Lab Name *" />
-        <input type="text" id="clinicAddress" placeholder="Full Clinic Address (Area, City) *" />
-        <input type="url" id="mapLink" placeholder="Google Maps Location Link (Optional)" />
-        <input type="url" id="photoUrl" placeholder="Doctor Photo URL (Optional)" />
-        <input type="text" id="regNumber" placeholder="Medical Registration Number *" />
-        <input type="number" id="fee" placeholder="Consultation Fee (₹) *" />
-        <div style="font-size:11px; color:#0f766e; background:#f0fdfa; padding:7px 9px; border-radius:7px; border:1px solid #99f6e4; margin-bottom:8px;">
-          Note: Upon Admin verification, a one-time password setup link will be sent directly to your registered Email ID.
+    <div id="authSection" style="max-width:480px; margin:8px auto;">
+      <!-- Hero Branding Card -->
+      <div class="hero-banner">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+          <div>
+            <div style="font-size:11px; font-weight:700; color:#fde68a; text-transform:uppercase; letter-spacing:0.6px;">Trusted Healthcare Network</div>
+            <div style="font-size:18px; font-weight:800; margin-top:2px; line-height:1.25;">Book Verified Doctors in Seconds</div>
+            <div style="font-size:12px; color:#dbeafe; margin-top:4px;">Skip long clinic queues with real-time 15-min slots &amp; instant digital tokens.</div>
+          </div>
+        </div>
+        <div class="hero-pills">
+          <span class="hero-pill">✔ Verified Clinics</span>
+          <span class="hero-pill">⏱ Live 15-Min Slots</span>
+          <span class="hero-pill">🧾 Digital Slip</span>
         </div>
       </div>
-      <div id="messageBox" style="font-size:12px; font-weight:600; color:#dc2626; margin-bottom:8px;"></div>
-      <button type="button" id="authSubmitBtn" class="btn-primary" onclick="handleAuth()">Continue</button>
-      <div id="forgotWrap" class="hidden" style="text-align:center; margin-top:8px;">
-        <a href="javascript:void(0)" onclick="forgotPassword()" style="font-size:12px; color:var(--primary); font-weight:600;">Forgot Password? Reset via Email</a>
+
+      <!-- Login / Register Card -->
+      <div class="card">
+        <h2 id="authTitle" style="margin:0 0 12px; text-align:center; font-size:18px; color:var(--primary-dark);">Login to AtharvaConnect</h2>
+        <div class="auth-tabs">
+          <button type="button" id="tabLogin" class="auth-tab active" onclick="setAuthMode('login')">Login</button>
+          <button type="button" id="tabRegister" class="auth-tab" onclick="setAuthMode('register')">Register</button>
+        </div>
+
+        <label>Select Role</label>
+        <select id="roleSelect" onchange="updateAuthFields()">
+          <option value="patient">Patient (Mobile Login)</option>
+          <option value="doctor">Doctor / Clinic</option>
+        </select>
+
+        <div id="nameWrap" class="hidden">
+          <input type="text" id="fullName" placeholder="Full Name *" />
+        </div>
+
+        <div id="phoneWrap">
+          <input type="tel" id="phone" placeholder="10-Digit Mobile / WhatsApp Number *" maxlength="10" />
+        </div>
+
+        <div id="emailPassWrap" class="hidden">
+          <input type="email" id="email" placeholder="Registered Email Address *" />
+          <input type="password" id="password" placeholder="Password *" />
+        </div>
+
+        <!-- Doctor Registration Fields -->
+        <div id="doctorRegFields" class="hidden" style="border-top:1px dashed #cbd5e1; padding-top:10px; margin-top:4px;">
+          <div style="font-size:12px; font-weight:700; color:var(--primary); margin-bottom:6px;">Doctor &amp; Clinic Verification Details</div>
+          <input type="text" id="specialization" placeholder="Degree / Specialization (e.g. MBBS, MD, BHMS) *" />
+          <input type="text" id="experience" placeholder="Experience (e.g. 10 Years)" />
+          <input type="text" id="clinicName" placeholder="Clinic / Hospital / Lab Name *" />
+          <input type="text" id="clinicAddress" placeholder="Full Clinic Address (Area, City) *" />
+          <input type="url" id="mapLink" placeholder="Google Maps Location Link (Optional)" />
+          <input type="url" id="photoUrl" placeholder="Doctor Photo URL (Optional)" />
+          <input type="text" id="regNumber" placeholder="Medical Registration Number *" />
+          <input type="number" id="fee" placeholder="Consultation Fee (₹) *" />
+          <div style="font-size:11px; color:#0f766e; background:#f0fdfa; padding:7px 9px; border-radius:7px; border:1px solid #99f6e4; margin-bottom:8px;">
+            Note: Upon Admin verification, a one-time password setup link will be sent directly to your registered Email ID.
+          </div>
+        </div>
+        <div id="messageBox" style="font-size:12px; font-weight:600; color:#dc2626; margin-bottom:8px;"></div>
+        <button type="button" id="authSubmitBtn" class="btn-primary" onclick="handleAuth()">Continue →</button>
+        <div id="forgotWrap" class="hidden" style="text-align:center; margin-top:10px;">
+          <a href="javascript:void(0)" onclick="forgotPassword()" style="font-size:12px; color:var(--primary); font-weight:600;">Forgot Password? Reset via Email</a>
+        </div>
+      </div>
+
+      <!-- Feature Highlights Cards -->
+      <div class="feature-grid">
+        <div class="feature-card">
+          <div class="feature-icon" style="background:#dbeafe; color:#1d4ed8;">📅</div>
+          <div class="feature-title">Instant Booking</div>
+          <div class="feature-desc">Choose exact time slot with zero waiting</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon" style="background:#dcfce7; color:#15803d;">🩺</div>
+          <div class="feature-title">Verified Doctors</div>
+          <div class="feature-desc">Checked credentials &amp; clear fees</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon" style="background:#fef3c7; color:#b45309;">📲</div>
+          <div class="feature-title">Smart Token</div>
+          <div class="feature-desc">Easy clinic navigation &amp; visit tracking</div>
+        </div>
+      </div>
+
+      <div style="text-align:center; font-size:11px; color:#64748b; margin-top:14px;">
+        © 2026 AtharvaConnect • Secure Digital Healthcare Portal
       </div>
     </div>
+
 
     <!-- ==================== 2. DASHBOARD WRAPPER ==================== -->
     <div id="dashboardSection" class="hidden">
