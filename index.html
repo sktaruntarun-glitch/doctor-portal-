@@ -2185,8 +2185,8 @@
 
       let pendingPlatformFee = 0, pendingRepComm = 0, verifyingPlatformFee = 0, verifyingRepComm = 0;
       let submittedPlatformUtr = "", submittedRepUtr = "";
+            let repHasConfirmed = false;
       const repStats = {};
-
       bSnap.forEach(bd => {
         const b = bd.data();
         if (b.status === "Completed" && b.soulCode && b.settlementStatus !== "Settled") {
@@ -2201,6 +2201,8 @@
             verifyingRepComm += rNet;
             if (b.platformFeeUtr) submittedPlatformUtr = b.platformFeeUtr;
             if (b.repPayoutUtr) submittedRepUtr = b.repPayoutUtr;
+                   if (b.repConfirmedAt) repHasConfirmed = true;
+                   
           } else {
             pendingPlatformFee += pFee;
             pendingRepComm += rNet;
@@ -2213,9 +2215,15 @@
           <div>Unpaid Platform Service Fee: <b>₹${pendingPlatformFee}</b> • Unpaid Rep Comm: <b>₹${pendingRepComm}</b></div>`;
 
       if (verifyingPlatformFee > 0 || verifyingRepComm > 0) {
+                const repVerifyBadge = verifyingRepComm > 0
+          ? (repHasConfirmed
+              ? `<span style="display:inline-block; background:#dcfce7; color:#166534; border:1px solid #86efac; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:700; margin-left:6px;">✔ Rep Confirmed Receipt</span>`
+              : `<span style="display:inline-block; background:#ffedd5; color:#9a3412; border:1px solid #fdba74; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:700; margin-left:6px;">⏳ Waiting for Rep Confirmation</span>`)
+          : "";
+
         html += `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed #f59e0b; color:#92400e;">
-          <div><strong>⏳ UTR Submitted for Verification:</strong></div>
-          <div>Platform Fee: <b>₹${verifyingPlatformFee}</b> (UTR: <b>${submittedPlatformUtr || "N/A"}</b>) • Rep Payout: <b>₹${verifyingRepComm}</b> (UTR: <b>${submittedRepUtr || "N/A"}</b>)</div>
+          <div><strong>⏳ UTR Submitted for Verification:</strong>${repVerifyBadge}</div>
+          <div style="margin-top:3px;">Platform Fee: <b>₹${verifyingPlatformFee}</b> (UTR: <b>${submittedPlatformUtr || "N/A"}</b>) • Rep Payout: <b>₹${verifyingRepComm}</b> (UTR: <b>${submittedRepUtr || "N/A"}</b>)</div>
           <div class="btn-row">
             <button type="button" class="btn-success" style="padding:5px 9px; font-size:11px;" onclick="verifyDoctorSettlement('${docId}','${docName.replace(/'/g, "\\'")}',true)">Verify &amp; Approve (Reset to ₹0)</button>
             <button type="button" class="btn-danger" style="padding:5px 9px; font-size:11px;" onclick="verifyDoctorSettlement('${docId}','${docName.replace(/'/g, "\\'")}',false)">Reject UTR</button>
@@ -2230,13 +2238,16 @@
         repSnap.forEach(d => {
           const r = d.data();
           const st = repStats[r.soulCode] || { unpaid: 0, count: 0 };
+          const repStatusNote = (verifyingRepComm > 0 && repHasConfirmed)
+            ? `<span style="color:#16a34a; font-weight:700;"> • ✔ Rep Confirmed (Awaiting Admin)</span>`
+            : "";
           html += `<div style="background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:7px; margin-bottom:6px; font-size:12px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <strong>${r.repName} (${r.repPhone})</strong>
               <span class="badge ${r.approved ? "badge-approved" : "badge-pending"}">${r.approved ? "Active" : "Pending"}</span>
             </div>
             <div style="margin-top:3px;">Soul Code: <b>${r.soulCode}</b> • Email: <b>${r.repEmail || "N/A"}</b> • UPI: <b>${r.repUpiId || "Not set"}</b></div>
-            <div style="margin-top:2px; color:#1e3a8a;">Unpaid Bookings: <b>${st.count}</b> • Pending Commission: <b>₹${st.unpaid}</b></div>
+            <div style="margin-top:2px; color:#1e3a8a;">Unpaid Bookings: <b>${st.count}</b> • Pending Commission: <b>₹${st.unpaid}</b>${repStatusNote}</div>
             <div class="btn-row">
               <button type="button" class="${r.approved ? "btn-warning" : "btn-success"}" style="padding:4px 8px; font-size:11px;" onclick="toggleRepApprove('${d.id}',${!!r.approved},'${docId}','${docName.replace(/'/g, "\\'")}')">${r.approved ? "Deactivate" : "Approve Soul Code"}</button>
               <button type="button" class="btn-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteRepresentative('${d.id}','admin')">Delete</button>
@@ -2266,7 +2277,6 @@
       }
       panel.innerHTML = html;
     };
-
        window.toggleRepApprove = async function(repId, currSt, docId, docName) {
       const nextState = !currSt;
       const repSnap = await getDoc(doc(db, "representatives", repId));
