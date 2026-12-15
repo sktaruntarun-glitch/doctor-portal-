@@ -447,7 +447,7 @@
 
         <div class="card">
           <div class="section-title">Walk-in / Desk Slot Booking</div>
-          <label>Select Date (Next 5 Days):</label>
+          <label>Select Date (Next 5 D""ays):</label>
           <input type="date" id="recBookingDate" onchange="renderReceptionSlotGrid(); loadReceptionBookings();" />
           <div id="recSlotGrid" class="slot-grid"></div>
           <input type="hidden" id="recSelectedTime" />
@@ -464,6 +464,9 @@
               <option value="Other">Other</option>
             </select>
           </div>
+          <input type="number" id="recPatientWeight" placeholder="Weight (kg)" />
+<input type="text" id="recPatientAddress" placeholder="Patient Full Address (Village/Mohalla, City) *" />
+
           <div id="recDynamicFieldsSlot"></div>
           <input type="text" id="recPatientProblem" placeholder="Symptoms / Visit Note (Optional)" />
           <button type="button" class="btn-success" style="width:100%;" onclick="bookReceptionAppointment()">Confirm Clinic Appointment</button>
@@ -1907,6 +1910,9 @@
       const patientPhone = document.getElementById("recPatientPhone").value.replace(/\D/g, "").slice(-10);
       const age = document.getElementById("recPatientAge").value.trim();
       const gender = document.getElementById("recPatientGender").value;
+      const weight = document.getElementById("recPatientWeight").value.trim();
+const address = document.getElementById("recPatientAddress").value.trim();
+
       const problem = document.getElementById("recPatientProblem").value.trim();
 
       if (!date || !time) return alert("Please select a date and an available 15-min time slot.");
@@ -1929,6 +1935,9 @@
         doctorId: recDocData.id, doctorName: recDocData.name, clinicName: recDocData.clinicName || "",
         patientId: `walkin_${patientPhone}`, patientName, patientPhone,
         patientAge: age, patientGender: gender, age, gender,
+        patientWeight: weight,
+patientAddress: address,
+weight, address,
         symptoms: problem, problem,
         date, timeSlot: time, time, token,
         fee: Number(recDocData.fee || 0),
@@ -1940,7 +1949,8 @@
 
       document.getElementById("recSelectedTime").value = "";
       document.getElementById("recSelectedTimeBadge").innerText = "Select a 15-min slot above";
-      ["recPatientName", "recPatientPhone", "recPatientAge", "recPatientProblem"].forEach(id => (document.getElementById(id).value = ""));
+      ["recPatientName", "recPatientPhone", "recPatientAge", "recPatientWeight", "recPatientAddress", "recPatientProblem"].forEach(id => (document.getElementById(id).value = ""));
+
       alert(`Appointment Confirmed! Token: #${token}`);
       renderReceptionSlotGrid();
       loadReceptionBookings();
