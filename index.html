@@ -2730,7 +2730,15 @@ weight, address,
             recSlot.dataset.sig = sig;
             recSlot.innerHTML = `<div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:10px; margin:8px 0;">
               <div style="font-size:12px; font-weight:700; color:#0369a1; margin-bottom:6px;">Clinic / Lab / Scan Specific Details</div>
-              ${fields.map(f => `<input type="text" class="med-dyn-field-input" data-field-label="${f}" placeholder="${f}" style="margin-bottom:6px;" />`).join("")}
+             <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:6px;">
+  ${fields.map(f => `
+    <label style="display:inline-flex; align-items:center; gap:5px; font-size:13px; cursor:pointer; background:#fff; padding:4px 8px; border:1px solid #cbd5e1; border-radius:6px;">
+      <input type="checkbox" class="med-dyn-field-checkbox" value="${f}" />
+      <span>${f}</span>
+    </label>
+  `).join("")}
+</div>
+
             </div>`;
           }
         }
@@ -2743,8 +2751,10 @@ weight, address,
         if (!label.includes("Verify & Confirm Appointment") && !label.includes("Confirm Clinic Appointment")) return;
         const container = btn.closest(".card") || btn.parentElement;
         if (!container) return;
-        const dynInputs = Array.from(container.querySelectorAll(".med-dyn-field-input"));
-        const filled = dynInputs.map(inp => inp.value.trim() ? `${inp.dataset.fieldLabel}: ${inp.value.trim()}` : "").filter(Boolean);
+        const filled = Array.from(container.querySelectorAll(".med-dyn-field-checkbox:checked"))
+  .map(cb => cb.value.trim())
+  .filter(Boolean);
+
         if (!filled.length) return;
         const summary = "[" + filled.join(" | ") + "]";
         const symInp = container.querySelector('#recPatientProblem, input[placeholder*="Symptoms" i]');
