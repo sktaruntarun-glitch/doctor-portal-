@@ -2763,6 +2763,7 @@
         recepDash.querySelectorAll("#recBookingsList .card").forEach(card => {
           if (card.querySelector(".med-req-resched-btn")) return;
           const cardText = card.textContent || "";
+                    if (/\b(completed|cancelled)\b/i.test(cardText)) return;
           const phoneMatch = cardText.match(/\b[6-9]\d{9}\b/);
           if (!phoneMatch) return;
 
