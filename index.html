@@ -1421,14 +1421,20 @@
               </select>
               <input type="number" id="patWeight_${info.id}" placeholder="Weight (kg)" min="1" max="300" style="flex:1; margin:0;" />
             </div>
-            <div style="font-size:11px; font-weight:600; color:#334155; margin-bottom:4px;">Existing Conditions (Optional):</div>
-            <div id="patCondWrap_${info.id}" class="check-pills">
-              <label><input type="checkbox" value="BP" /> BP</label>
-              <label><input type="checkbox" value="Sugar" /> Sugar</label>
-              <label><input type="checkbox" value="Thyroid" /> Thyroid</label>
-              <label><input type="checkbox" value="Heart" /> Heart</label>
-              <label><input type="checkbox" value="Asthma" /> Asthma</label>
-            </div>
+              ${(() => {
+  const customList = Array.isArray(info.customFields) && info.customFields.length
+    ? info.customFields
+    : Array.isArray(info.bookingFields) && info.bookingFields.length
+      ? info.bookingFields
+      : ["BP", "Sugar", "Thyroid", "Heart", "Asthma"];
+  return `
+    <div style="font-size:11px; font-weight:600; color:#334155; margin-bottom:4px;">Clinic / Lab / Scan Specific Details (Optional):</div>
+    <div id="patCondWrap_${info.id}" class="check-pills">
+      ${customList.map(f => `<label><input type="checkbox" value="${f}" /> ${f}</label>`).join("")}
+    </div>
+  `;
+})()}
+
             <input type="text" id="patOtherCond_${info.id}" placeholder="Other Medical Condition (Optional)" />
             <input type="text" id="patSymptoms_${info.id}" placeholder="Symptoms / Problem - e.g. Fever, Cough (Optional)" />
 
