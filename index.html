@@ -1973,18 +1973,40 @@ weight, address,
       }
       const rows = [];
       snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
-      rows.sort((a, b) => (a.timeSlot || a.time || "").localeCompare(b.timeSlot || b.time || ""));
+                 const toMins = (t) => {
+        const m = String(t || "").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+        if (!m) return 9999;
+        let h = parseInt(m[1], 10);
+        const min = parseInt(m[2], 10);
+        const ap = m[3].toUpperCase();
+        if (ap === "PM" && h !== 12) h += 12;
+        if (ap === "AM" && h === 12) h = 0;
+        return h * 60 + min;
+      };
+      const isDone = (s) => ["Completed", "Cancelled"].includes(String(s || "").trim());
 
-      box.innerHTML = rows.map(b => `
+      rows.sort((a, b) => {
+        const dA = isDone(a.status) ? 1 : 0;
+        const dB = isDone(b.status) ? 1 : 0;
+        if (dA !== dB) return dA - dB;
+        return toMins(a.timeSlot || a.time) - toMins(b.timeSlot || b.time);
+      });
+
+      box.innerHTML = rows.map(b => {
+        const addr = b.patientAddress || b.address || "";
+        return `
         <div class="card" style="font-size:13px;">
           <div style="display:flex; justify-content:space-between;">
             <strong>${b.patientName} (${b.patientPhone})</strong>
             <span class="badge ${b.status === "Completed" ? "badge-approved" : "badge-pending"}">${b.status}</span>
           </div>
+          ${addr ? `<div style="margin-top:3px; color:#475569;">📍 ${addr}</div>` : ""}
           <div style="margin-top:3px;">Time: <b>${b.timeSlot || b.time || ""}</b> • Token: <b>#${b.token || b.id.slice(-5).toUpperCase()}</b> • Source: <b>${b.bookingSource === "reception" ? "Reception/Walk-in" : "Online"}</b></div>
         </div>
-      `).join("");
+      `;
+      }).join("");
     };
+ 
 
     // ==================== REPRESENTATIVE DASHBOARD ====================
     window.loadRepresentativeDashboard = async function() {
