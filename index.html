@@ -2804,23 +2804,94 @@ weight, address,
       const loadRequests = () => { try { return JSON.parse(localStorage.getItem(REQ_KEY) || "[]"); } catch (_) { return []; } };
       const saveRequests = list => localStorage.setItem(REQ_KEY, JSON.stringify(list));
 
+            function generateAll15MinSlots(docObj) {
+        const startStr = (docObj && docObj.startTime) || "09:00";
+        const endStr = (docObj && docObj.endTime) || "23:45";
+        const to24 = (s) => {
+          const m = String(s).trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+          if (!m) return 9 * 60;
+          let h = parseInt(m[1], 10);
+          const min = parseInt(m[2], 10);
+          const ap = (m[3] || "").toUpperCase();
+          if (ap === "PM" && h !== 12) h += 12;
+          if (ap === "AM" && h === 12) h = 0;
+          return h * 60 + min;
+        };
+        const to12 = (mins) => {
+          let h = Math.floor(mins / 60);
+          const m = mins % 60;
+          const ap = h >= 12 ? "PM" : "AM";
+          h = h % 12 || 12;
+          return `${h}:${String(m).padStart(2, "0")} ${ap}`;
+        };
+        const out = [];
+        const sM = to24(startStr);
+        const eM = to24(endStr);
+        for (let t = sM; t <= eM; t += 15) out.push(to12(t));
+        return out;
+      }
+
+      async function populateAvailableReschedSlots(dateVal, selectEl) {
+        if (!dateVal || !selectEl || typeof recDocData === "undefined" || !recDocData) return;
+        selectEl.innerHTML = `<option value="">Loading free slots...</option>`;
+        try {
+          const snap = await getDocs(
+            query(
+              collection(db, "appointments"),
+              where("doctorId", "==", recDocData.id),
+              where("date", "==", dateVal)
+            )
+          );
+          const bookedSet = new Set();
+          snap.forEach((d) => {
+            const data = d.data();
+            if (data.status !== "Cancelled") {
+              const s = String(data.timeSlot || data.time || "").trim().toUpperCase();
+              if (s) bookedSet.add(s);
+            }
+          });
+          const blockedArr = (recDocData.blockedSlots && recDocData.blockedSlots[dateVal]) || [];
+          blockedArr.forEach((b) => bookedSet.add(String(b).trim().toUpperCase()));
+
+          const allSlots = generateAll15MinSlots(recDocData);
+          const freeSlots = allSlots.filter((sl) => !bookedSet.has(sl.toUpperCase()));
+
+          if (!freeSlots.length) {
+            selectEl.innerHTML = `<option value="">No free slots on this date</option>`;
+            return;
+          }
+          selectEl.innerHTML =
+            `<option value="">-- Select Available Time Slot --</option>` +
+            freeSlots.map((sl) => `<option value="${sl}">${sl}</option>`).join("");
+        } catch (err) {
+          console.error(err);
+          selectEl.innerHTML = `<option value="">Error loading slots</option>`;
+        }
+      }
+
       function enhanceReceptionistReschedule() {
         const recepDash = document.getElementById("receptionistDashboard");
         if (!recepDash || recepDash.classList.contains("hidden")) return;
 
-        recepDash.querySelectorAll("#recBookingsList .card").forEach(card => {
-          if (card.querySelector(".med-req-resched-btn")) return;
+        recepDash.querySelectorAll("#recBookingsList .card").forEach((card) => {
+          if (card.querySelector(".med-resched-wrap")) return;
           const cardText = card.textContent || "";
-                    if (/\b(completed|cancelled)\b/i.test(cardText)) return;
+          if (/\b(completed|cancelled)\b/i.test(cardText)) return;
           const phoneMatch = cardText.match(/\b[6-9]\d{9}\b/);
           if (!phoneMatch) return;
 
           const patientPhone = phoneMatch[0];
           const patientName = (card.querySelector("strong")?.textContent || "Patient").split("(")[0].trim();
-          const existingReq = loadRequests().find(r => r.patientPhone === patientPhone && r.status === "pending");
+          const tokenMatch = cardText.match(/#([A-Z0-9]+)/i);
+          const tokenCode = tokenMatch ? tokenMatch[1].toUpperCase() : "";
+          const existingReq = loadRequests().find(
+            (r) => r.patientPhone === patientPhone && r.status === "pending"
+          );
 
           const wrap = document.createElement("div");
+          wrap.className = "med-resched-wrap";
           wrap.style.marginTop = "6px";
+
           if (existingReq) {
             wrap.innerHTML = `<span class="badge badge-pending">⏳ Reschedule Pending: ${existingReq.newDate} (${existingReq.newSlot})</span>`;
           } else {
@@ -2833,15 +2904,19 @@ weight, address,
               document.getElementById("medReschedModal")?.remove();
               const modal = document.createElement("div");
               modal.id = "medReschedModal";
-              modal.style.cssText = "position:fixed; inset:0; background:rgba(15,23,42,0.6); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;";
+              modal.style.cssText =
+                "position:fixed; inset:0; background:rgba(15,23,42,0.6); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;";
+              const defaultDate = todayStr();
               modal.innerHTML = `
                 <div class="card" style="width:100%; max-width:380px;">
                   <div class="section-title">🔄 Request Appointment Reschedule</div>
                   <p style="font-size:12px; color:#475569;">Patient: <b>${patientName}</b> (${patientPhone})</p>
                   <label>New Date *</label>
-                  <input id="reqNewDate" type="date" min="${todayStr()}" max="${maxFiveDayStr()}" />
-                  <label>New Time Slot *</label>
-                  <input id="reqNewSlot" type="text" placeholder="e.g. 5:30 PM" />
+                  <input id="reqNewDate" type="date" value="${defaultDate}" min="${todayStr()}" max="${maxFiveDayStr()}" />
+                  <label>New Time Slot (Only Available Slots) *</label>
+                  <select id="reqNewSlot">
+                    <option value="">Loading free slots...</option>
+                  </select>
                   <label>Reason (Optional)</label>
                   <input id="reqReason" type="text" placeholder="e.g. Patient requested evening slot" />
                   <div class="btn-row" style="justify-content:flex-end;">
@@ -2850,16 +2925,44 @@ weight, address,
                   </div>
                 </div>`;
               document.body.appendChild(modal);
+
+              const dateInp = document.getElementById("reqNewDate");
+              const slotSel = document.getElementById("reqNewSlot");
+              populateAvailableReschedSlots(dateInp.value, slotSel);
+              dateInp.onchange = () => populateAvailableReschedSlots(dateInp.value, slotSel);
+
               document.getElementById("cancelReqModalBtn").onclick = () => modal.remove();
-              document.getElementById("submitReqModalBtn").onclick = () => {
-                const newDate = document.getElementById("reqNewDate").value;
-                const newSlot = document.getElementById("reqNewSlot").value.trim();
+              document.getElementById("submitReqModalBtn").onclick = async () => {
+                const newDate = dateInp.value;
+                const newSlot = slotSel.value.trim();
                 const reason = document.getElementById("reqReason").value.trim() || "Patient request";
-                if (!newDate || !newSlot) return alert("Please enter both New Date and Time Slot.");
+                if (!newDate || !newSlot) return alert("Please select both New Date and Available Time Slot.");
+
+                const reqObj = {
+                  id: "REQ_" + Date.now(),
+                  doctorId: recDocData ? recDocData.id : "",
+                  patientName,
+                  patientPhone,
+                  tokenCode,
+                  newDate,
+                  newSlot,
+                  reason,
+                  status: "pending",
+                  createdAt: new Date().toISOString()
+                };
+
                 const list = loadRequests();
-                list.push({ id: "REQ_" + Date.now(), patientName, patientPhone, newDate, newSlot, reason, status: "pending" });
+                list.push(reqObj);
                 saveRequests(list);
+
+                try {
+                  await addDoc(collection(db, "rescheduleRequests"), reqObj);
+                } catch (e) {
+                  console.warn("Firestore sync fallback:", e);
+                }
+
                 modal.remove();
+                card.querySelector(".med-resched-wrap")?.remove();
                 alert("Reschedule request sent to Doctor for approval.");
               };
             };
@@ -2869,60 +2972,119 @@ weight, address,
         });
       }
 
-      function renderDoctorApprovalPanel() {
+      let isRenderingApprovalPanel = false;
+      async function renderDoctorApprovalPanel() {
         const docDash = document.getElementById("doctorDashboard");
-        if (!docDash || docDash.classList.contains("hidden")) return;
-        const pending = loadRequests().filter(r => r.status === "pending");
-        let panel = document.getElementById("docRescheduleApprovalPanel");
-        if (!pending.length) { if (panel) panel.remove(); return; }
+        if (!docDash || docDash.classList.contains("hidden") || isRenderingApprovalPanel) return;
+        isRenderingApprovalPanel = true;
+        try {
+          let pending = loadRequests().filter((r) => r.status === "pending");
 
-        if (!panel) {
-          panel = document.createElement("div");
-          panel.id = "docRescheduleApprovalPanel";
-          panel.className = "card";
-          panel.style.cssText = "background:#fffbeb; border-color:#f59e0b;";
-          docDash.insertBefore(panel, docDash.children[1] || docDash.firstChild);
-        }
+          // Firestore se bhi pending requests fetch karein (cross-device support)
+          if (typeof currentDoctorData !== "undefined" && currentDoctorData?.id) {
+            try {
+              const rSnap = await getDocs(
+                query(
+                  collection(db, "rescheduleRequests"),
+                  where("doctorId", "==", currentDoctorData.id),
+                  where("status", "==", "pending")
+                )
+              );
+              const fsList = [];
+              rSnap.forEach((d) => fsList.push({ fsDocId: d.id, ...d.data() }));
+              if (fsList.length) pending = fsList;
+            } catch (e) {}
+          }
 
-        panel.innerHTML = `<div style="font-size:13px; font-weight:800; color:#92400e; margin-bottom:8px;">⏳ Pending Reschedule Approvals (${pending.length})</div>` +
-          pending.map(req => `
-            <div style="background:#fff; border:1px solid #fde68a; border-radius:8px; padding:9px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-              <div style="font-size:12px;">
-                <strong>${req.patientName}</strong> (${req.patientPhone})<br/>
-                Requested: <b>${req.newDate} | ${req.newSlot}</b> • <span style="color:#64748b;">${req.reason}</span>
-              </div>
-              <div class="btn-row" style="margin:0;">
-                <button type="button" class="btn-success" style="padding:5px 10px; font-size:11px;" data-act="approve" data-id="${req.id}">✓ Approve</button>
-                <button type="button" class="btn-danger" style="padding:5px 10px; font-size:11px;" data-act="reject" data-id="${req.id}">✕ Reject</button>
-              </div>
-            </div>`).join("");
+          let panel = document.getElementById("docRescheduleApprovalPanel");
+          if (!pending.length) {
+            if (panel) panel.remove();
+            return;
+          }
 
-        panel.querySelectorAll("button[data-act]").forEach(btn => {
-          btn.onclick = async () => {
-            const list = loadRequests();
-            const target = list.find(r => r.id === btn.dataset.id);
-            if (!target) return;
-            target.status = btn.dataset.act === "approve" ? "approved" : "rejected";
-            saveRequests(list);
-            if (btn.dataset.act === "approve") {
-              const snap = await getDocs(query(collection(db, "appointments"), where("patientPhone", "==", target.patientPhone)));
-              for (const d of snap.docs) {
-                if (d.data().status !== "Completed" && d.data().status !== "Cancelled") {
-                  await updateDoc(doc(db, "appointments", d.id), { date: target.newDate, timeSlot: target.newSlot, time: target.newSlot });
-                }
+          if (!panel) {
+            panel = document.createElement("div");
+            panel.id = "docRescheduleApprovalPanel";
+            panel.className = "card";
+            panel.style.cssText = "background:#fffbeb; border-color:#f59e0b;";
+            docDash.insertBefore(panel, docDash.children[1] || docDash.firstChild);
+          }
+
+          const sig = pending.map((p) => p.id).join(",");
+          if (panel.dataset.sig === sig) return;
+          panel.dataset.sig = sig;
+
+          panel.innerHTML =
+            `<div style="font-size:13px; font-weight:800; color:#92400e; margin-bottom:8px;">⏳ Pending Reschedule Approvals (${pending.length})</div>` +
+            pending
+              .map(
+                (req) => `
+              <div style="background:#fff; border:1px solid #fde68a; border-radius:8px; padding:9px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                <div style="font-size:12px;">
+                  <strong>${req.patientName}</strong> (${req.patientPhone})<br/>
+                  Requested: <b>${req.newDate} | ${req.newSlot}</b> • <span style="color:#64748b;">${req.reason}</span>
+                </div>
+                <div class="btn-row" style="margin:0;">
+                  <button type="button" class="btn-success" style="padding:5px 10px; font-size:11px;" data-act="approve" data-id="${req.id}" data-fsid="${req.fsDocId || ""}">✓ Approve</button>
+                  <button type="button" class="btn-danger" style="padding:5px 10px; font-size:11px;" data-act="reject" data-id="${req.id}" data-fsid="${req.fsDocId || ""}">✕ Reject</button>
+                </div>
+              </div>`
+              )
+              .join("");
+
+          panel.querySelectorAll("button[data-act]").forEach((btn) => {
+            btn.onclick = async () => {
+              const target = pending.find((r) => r.id === btn.dataset.id);
+              if (!target) return;
+              const newStatus = btn.dataset.act === "approve" ? "approved" : "rejected";
+
+              const localList = loadRequests();
+              const locItem = localList.find((r) => r.id === target.id);
+              if (locItem) locItem.status = newStatus;
+              saveRequests(localList);
+
+              if (target.fsDocId) {
+                try {
+                  await updateDoc(doc(db, "rescheduleRequests", target.fsDocId), { status: newStatus });
+                } catch (e) {}
               }
-              loadDoctorBookings();
-            }
-            renderDoctorApprovalPanel();
-          };
-        });
+
+              if (newStatus === "approved") {
+                const snap = await getDocs(
+                  query(collection(db, "appointments"), where("patientPhone", "==", target.patientPhone))
+                );
+                for (const d of snap.docs) {
+                  const apData = d.data();
+                  if (apData.status !== "Completed" && apData.status !== "Cancelled") {
+                    await updateDoc(doc(db, "appointments", d.id), {
+                      date: target.newDate,
+                      timeSlot: target.newSlot,
+                      time: target.newSlot,
+                      status: "Booked"
+                    });
+                  }
+                }
+                if (typeof loadDoctorBookings === "function") await loadDoctorBookings();
+                if (typeof renderDoctorSlots === "function") await renderDoctorSlots();
+                if (typeof loadReceptionBookings === "function") await loadReceptionBookings();
+                if (typeof loadReceptionSlots === "function") await loadReceptionSlots();
+              }
+
+              panel.dataset.sig = "";
+              await renderDoctorApprovalPanel();
+            };
+          });
+        } finally {
+          isRenderingApprovalPanel = false;
+        }
       }
 
-     setInterval(() => {
+      setInterval(() => {
         enhanceReceptionistReschedule();
         renderDoctorApprovalPanel();
-      }, 600);
+      }, 1500);
     })();
+
 
     // Clickable Call Links + Admin Auto-Email Invite for Representatives
     (function setupCallsAndStaffInvite() {
