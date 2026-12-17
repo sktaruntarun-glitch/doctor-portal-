@@ -1972,7 +1972,12 @@ weight, address,
         return;
       }
       const rows = [];
-      snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
+            snap.forEach(d => {
+        const data = d.data();
+        if (data.status === "Pending Verification" || data.status === "Cancelled") return;
+        rows.push({ id: d.id, ...data });
+      });
+
                  const toMins = (t) => {
         const m = String(t || "").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
         if (!m) return 9999;
