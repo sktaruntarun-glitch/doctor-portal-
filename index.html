@@ -2252,9 +2252,11 @@ const address = document.getElementById("recPatientAddress").value.trim();
       if (!dateInp.value) {
         dateInp.value = (typeof todayStr === "function") ? todayStr() : new Date().toISOString().slice(0, 10);
       }
-      const docId = (typeof currentDoctorData !== "undefined" && currentDoctorData?.id)
-        ? currentDoctorData.id
-        : (typeof currentUserData !== "undefined" && currentUserData?.doctorId) ? currentUserData.doctorId : "";
+            const docId = (typeof currentDoctorData !== "undefined" && currentDoctorData?.id)
+        || (typeof currentUserData !== "undefined" && (currentUserData?.id || currentUserData?.uid || currentUserData?.doctorId))
+        || (typeof auth !== "undefined" && auth.currentUser?.uid)
+        || "";
+
 
       if (!docId) {
         statsDiv.innerHTML = "Doctor data load nahi hua.";
