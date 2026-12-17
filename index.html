@@ -308,6 +308,20 @@
         <div id="doctorPendingAlert" class="card hidden" style="background:#fffbeb; border:1px solid #f59e0b; color:#92400e; font-size:13px; font-weight:600;">
           ⏳ Your Doctor profile is currently pending Admin verification. Patients will see your clinic once approved.
         </div>
+<!-- Private End-of-Day Collection Summary (Option A: Sirf Doctor ko dikhega) -->
+<details id="docPrivateEodBox" class="card" style="background:#f0fdf4; border:1px solid #86efac; margin-bottom:12px;" ontoggle="if(this.open) window.loadDoctorEodSummary()">
+  <summary style="font-size:13px; font-weight:800; color:#166534; cursor:pointer; outline:none;">
+    📊 End-of-Day Collection Summary (Private) ▾
+  </summary>
+  <div style="margin-top:10px; font-size:12px; color:#1e293b;">
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+      <label style="margin:0; font-weight:700;">Date:</label>
+      <input id="docEodDateInp" type="date" onchange="window.loadDoctorEodSummary()" style="width:auto; padding:4px 8px; margin:0;" />
+      <button type="button" class="btn-primary" style="width:auto; padding:4px 10px; font-size:11px;" onclick="window.loadDoctorEodSummary()">Refresh</button>
+    </div>
+    <div id="docEodStats">Click Refresh to load summary...</div>
+  </div>
+</details>
 
         <div class="card">
           <div id="doctorProfileCard"></div>
@@ -1936,22 +1950,29 @@ const address = document.getElementById("recPatientAddress").value.trim();
         return;
       }
 
-      const token = Math.random().toString(36).substring(2, 8).toUpperCase();
+           const token = Math.random().toString(36).substring(2, 8).toUpperCase();
+      const baseDocFee = Number(recDocData.fee || 0);
       await addDoc(collection(db, "appointments"), {
         doctorId: recDocData.id, doctorName: recDocData.name, clinicName: recDocData.clinicName || "",
         patientId: `walkin_${patientPhone}`, patientName, patientPhone,
         patientAge: age, patientGender: gender, age, gender,
         patientWeight: weight,
-patientAddress: address,
-weight, address,
+        patientAddress: address,
+        weight, address,
         symptoms: problem, problem,
         date, timeSlot: time, time, token,
-        fee: Number(recDocData.fee || 0),
+        fee: baseDocFee,
+        doctorFeeAmount: baseDocFee,
+        medicineAmount: 0,
+        paymentMode: "",
+        paymentStatus: "Unpaid",
+        totalPaid: 0,
         status: "Booked", bookingSource: "reception",
         bookedByReceptionist: currentUserData.name,
         soulCode: "", repGrossComm: 0, repNetPayable: 0, adminTotalCut: 0,
         createdAt: new Date().toISOString()
       });
+ 
 
       document.getElementById("recSelectedTime").value = "";
       document.getElementById("recSelectedTimeBadge").innerText = "Select a 15-min slot above";
@@ -1960,6 +1981,109 @@ weight, address,
       alert(`Appointment Confirmed! Token: #${token}`);
       renderReceptionSlotGrid();
       loadReceptionBookings();
+    };
+
+        window.openRecPaymentModal = function(apptId, patientName, tokenCode, defaultFee, defaultMed) {
+      document.getElementById("medPayModal")?.remove();
+      const docUpi = (recDocData && recDocData.upiId) ? String(recDocData.upiId).trim() : "";
+      const docName = (recDocData && recDocData.name) ? recDocData.name : "Clinic";
+
+      const modal = document.createElement("div");
+      modal.id = "medPayModal";
+      modal.style.cssText =
+        "position:fixed; inset:0; background:rgba(15,23,42,0.65); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;";
+      modal.innerHTML = `
+        <div class="card" style="width:100%; max-width:380px;">
+          <div class="section-title">💰 Collect Clinic Payment</div>
+          <p style="font-size:12px; color:#475569; margin:0 0 8px;">
+            Patient: <b>${patientName}</b> (#${tokenCode})
+          </p>
+          <label>Doctor / Consultation Fee (₹)</label>
+          <input id="payDocFeeInp" type="number" min="0" value="${defaultFee}" />
+          <label>Medicine / Lab Amount (₹)</label>
+          <input id="payMedAmtInp" type="number" min="0" value="${defaultMed}" />
+          <div style="background:#f1f5f9; border-radius:8px; padding:8px 10px; margin:8px 0; font-size:14px; font-weight:800; color:#0f172a; display:flex; justify-content:space-between;">
+            <span>Total Payable:</span>
+            <span id="payTotalDisp">₹${defaultFee + defaultMed}</span>
+          </div>
+          <label>Payment Mode</label>
+          <div style="display:flex; gap:8px; margin-bottom:10px;">
+            <button type="button" id="payModeCashBtn" class="btn-success" style="flex:1; padding:8px; font-size:12px;">💵 Cash</button>
+            <button type="button" id="payModeUpiBtn" class="btn-primary" style="flex:1; padding:8px; font-size:12px; background:#2563eb;">📲 UPI / Dynamic QR</button>
+          </div>
+          <div id="payQrBox" style="display:none; text-align:center; background:#eff6ff; border:1px dashed #3b82f6; border-radius:10px; padding:10px; margin-bottom:10px;">
+            <div id="payQrNote" style="font-size:11px; color:#1e40af; font-weight:700; margin-bottom:6px;"></div>
+            <img id="payQrImg" src="" alt="UPI QR" style="width:180px; height:180px; border-radius:8px; background:#fff; padding:4px;" />
+            <div style="margin-top:8px;">
+              <button type="button" id="confirmUpiPaidBtn" class="btn-success" style="width:100%; padding:8px; font-size:12px;">✓ Confirm UPI Received</button>
+            </div>
+          </div>
+          <div class="btn-row" style="justify-content:flex-end;">
+            <button type="button" id="closePayModalBtn" class="btn-edit">Close</button>
+          </div>
+        </div>`;
+      document.body.appendChild(modal);
+
+      const feeInp = document.getElementById("payDocFeeInp");
+      const medInp = document.getElementById("payMedAmtInp");
+      const totalDisp = document.getElementById("payTotalDisp");
+      const qrBox = document.getElementById("payQrBox");
+      const qrImg = document.getElementById("payQrImg");
+      const qrNote = document.getElementById("payQrNote");
+
+      const getTotals = () => {
+        const df = Math.max(0, Number(feeInp.value || 0));
+        const ma = Math.max(0, Number(medInp.value || 0));
+        return { df, ma, total: df + ma };
+      };
+
+      const buildQr = (amt) => {
+        const upiLink = `upi://pay?pa=${docUpi}&pn=${encodeURIComponent(docName)}&am=${amt.toFixed(2)}&cu=INR&tn=${encodeURIComponent("Token " + tokenCode)}`;
+        return `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiLink)}`;
+      };
+
+      const updateUI = () => {
+        const { total } = getTotals();
+        totalDisp.textContent = `₹${total}`;
+        if (qrBox.style.display === "block" && docUpi && total > 0) {
+          qrImg.src = buildQr(total);
+          qrNote.textContent = `Scan & Pay ₹${total} to ${docName}`;
+        }
+      };
+      feeInp.oninput = updateUI;
+      medInp.oninput = updateUI;
+
+      const savePayment = async (mode) => {
+        const { df, ma, total } = getTotals();
+        await updateDoc(doc(db, "appointments", apptId), {
+          doctorFeeAmount: df,
+          medicineAmount: ma,
+          totalPaid: total,
+          paymentMode: mode,
+          paymentStatus: "Paid",
+          paidAt: new Date().toISOString()
+        });
+        modal.remove();
+        await window.loadReceptionBookings();
+      };
+
+      document.getElementById("payModeCashBtn").onclick = () => savePayment("Cash");
+      document.getElementById("payModeUpiBtn").onclick = () => {
+        if (!docUpi) {
+          alert("Doctor ki UPI ID profile mein set nahi hai. Pehle Doctor Dashboard -> Profile Edit mein UPI ID save karein.");
+          return;
+        }
+        const { total } = getTotals();
+        if (total <= 0) {
+          alert("Total amount 0 se zyada hona chahiye.");
+          return;
+        }
+        qrImg.src = buildQr(total);
+        qrNote.textContent = `Scan & Pay ₹${total} to ${docName}`;
+        qrBox.style.display = "block";
+      };
+      document.getElementById("confirmUpiPaidBtn").onclick = () => savePayment("UPI");
+      document.getElementById("closePayModalBtn").onclick = () => modal.remove();
     };
 
     window.loadReceptionBookings = async function() {
@@ -1972,13 +2096,13 @@ weight, address,
         return;
       }
       const rows = [];
-            snap.forEach(d => {
+      snap.forEach(d => {
         const data = d.data();
         if (data.status === "Pending Verification" || data.status === "Cancelled") return;
         rows.push({ id: d.id, ...data });
       });
 
-                 const toMins = (t) => {
+      const toMins = (t) => {
         const m = String(t || "").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
         if (!m) return 9999;
         let h = parseInt(m[1], 10);
@@ -1999,6 +2123,12 @@ weight, address,
 
       box.innerHTML = rows.map(b => {
         const addr = b.patientAddress || b.address || "";
+        const tok = b.token || b.id.slice(-5).toUpperCase();
+        const defFee = Number(b.doctorFeeAmount ?? b.fee ?? (recDocData ? recDocData.fee : 0) ?? 0);
+        const defMed = Number(b.medicineAmount || 0);
+        const isPaid = b.paymentStatus === "Paid";
+        const safeName = String(b.patientName || "Patient").replace(/'/g, "\\'");
+
         return `
         <div class="card" style="font-size:13px;">
           <div style="display:flex; justify-content:space-between;">
@@ -2006,11 +2136,92 @@ weight, address,
             <span class="badge ${b.status === "Completed" ? "badge-approved" : "badge-pending"}">${b.status}</span>
           </div>
           ${addr ? `<div style="margin-top:3px; color:#475569;">📍 ${addr}</div>` : ""}
-          <div style="margin-top:3px;">Time: <b>${b.timeSlot || b.time || ""}</b> • Token: <b>#${b.token || b.id.slice(-5).toUpperCase()}</b> • Source: <b>${b.bookingSource === "reception" ? "Reception/Walk-in" : "Online"}</b></div>
+          <div style="margin-top:3px;">Time: <b>${b.timeSlot || b.time || ""}</b> • Token: <b>#${tok}</b> • Source: <b>${b.bookingSource === "reception" ? "Reception/Walk-in" : "Online"}</b></div>
+          <div style="margin-top:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            ${isPaid
+              ? `<span class="badge" style="background:#dcfce7; color:#166534; font-size:11px; padding:4px 9px; border-radius:99px;">✓ Paid (${b.paymentMode || "Cash"}): ₹${b.totalPaid || (defFee + defMed)}</span>
+                 <button type="button" class="btn-edit" style="padding:3px 8px; font-size:11px;" onclick="window.openRecPaymentModal('${b.id}','${safeName}','${tok}',${defFee},${defMed})">Edit</button>`
+              : `<button type="button" class="btn-primary" style="width:auto; padding:4px 10px; font-size:11px; background:#0f766e;" onclick="window.openRecPaymentModal('${b.id}','${safeName}','${tok}',${defFee},${defMed})">💰 Collect Payment / QR</button>`
+            }
+          </div>
         </div>
       `;
       }).join("");
     };
+    window.loadDoctorEodSummary = async function() {
+      const statsDiv = document.getElementById("docEodStats");
+      const dateInp = document.getElementById("docEodDateInp");
+      if (!statsDiv || !dateInp) return;
+
+      if (!dateInp.value) {
+        dateInp.value = (typeof todayStr === "function") ? todayStr() : new Date().toISOString().slice(0, 10);
+      }
+      const docId = (typeof currentDoctorData !== "undefined" && currentDoctorData?.id)
+        ? currentDoctorData.id
+        : (typeof currentUserData !== "undefined" && currentUserData?.doctorId) ? currentUserData.doctorId : "";
+
+      if (!docId) {
+        statsDiv.innerHTML = "Doctor data load nahi hua.";
+        return;
+      }
+
+      statsDiv.innerHTML = "Loading...";
+      try {
+        const snap = await getDocs(
+          query(
+            collection(db, "appointments"),
+            where("doctorId", "==", docId),
+            where("date", "==", dateInp.value)
+          )
+        );
+        let docFeeTotal = 0, medTotal = 0, cashTotal = 0, upiTotal = 0, paidCount = 0, unpaidCount = 0;
+        snap.forEach((d) => {
+          const a = d.data();
+          if (a.status === "Cancelled") return;
+          if (a.paymentStatus === "Paid") {
+            paidCount++;
+            const df = Number(a.doctorFeeAmount ?? a.fee ?? 0);
+            const ma = Number(a.medicineAmount || 0);
+            const tp = Number(a.totalPaid || df + ma);
+            docFeeTotal += df;
+            medTotal += ma;
+            if (a.paymentMode === "UPI") upiTotal += tp;
+            else cashTotal += tp;
+          } else {
+            unpaidCount++;
+          }
+        });
+        const grandTotal = docFeeTotal + medTotal;
+        statsDiv.innerHTML = `
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div style="background:#fff; padding:8px; border-radius:8px; border:1px solid #dcfce7;">
+              <div style="color:#64748b; font-size:11px;">Consultation Fee</div>
+              <div style="font-size:15px; font-weight:800; color:#0f172a;">₹${docFeeTotal}</div>
+            </div>
+            <div style="background:#fff; padding:8px; border-radius:8px; border:1px solid #dcfce7;">
+              <div style="color:#64748b; font-size:11px;">Medicine / Lab Sale</div>
+              <div style="font-size:15px; font-weight:800; color:#0f172a;">₹${medTotal}</div>
+            </div>
+            <div style="background:#fff; padding:8px; border-radius:8px; border:1px solid #dcfce7;">
+              <div style="color:#64748b; font-size:11px;">Cash Collection</div>
+              <div style="font-size:15px; font-weight:800; color:#15803d;">₹${cashTotal}</div>
+            </div>
+            <div style="background:#fff; padding:8px; border-radius:8px; border:1px solid #dcfce7;">
+              <div style="color:#64748b; font-size:11px;">UPI / Online</div>
+              <div style="font-size:15px; font-weight:800; color:#1d4ed8;">₹${upiTotal}</div>
+            </div>
+          </div>
+          <div style="margin-top:8px; background:#166534; color:#fff; padding:8px 10px; border-radius:8px; display:flex; justify-content:space-between; font-weight:800;">
+            <span>Total Collected (${paidCount} Paid, ${unpaidCount} Unpaid)</span>
+            <span>₹${grandTotal}</span>
+          </div>
+        `;
+      } catch (err) {
+        console.error(err);
+        statsDiv.innerHTML = "Error loading summary.";
+      }
+    };
+
  
 
     // ==================== REPRESENTATIVE DASHBOARD ====================
