@@ -2854,7 +2854,26 @@ weight, address,
           blockedArr.forEach((b) => bookedSet.add(String(b).trim().toUpperCase()));
 
           const allSlots = generateAll15MinSlots(recDocData);
-          const freeSlots = allSlots.filter((sl) => !bookedSet.has(sl.toUpperCase()));
+                    const isToday = dateVal === todayStr();
+          const now = new Date();
+          const nowMins = now.getHours() * 60 + now.getMinutes();
+          const slotToMins = (t) => {
+            const m = String(t || "").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+            if (!m) return 9999;
+            let h = parseInt(m[1], 10);
+            const min = parseInt(m[2], 10);
+            const ap = m[3].toUpperCase();
+            if (ap === "PM" && h !== 12) h += 12;
+            if (ap === "AM" && h === 12) h = 0;
+            return h * 60 + min;
+          };
+
+          const freeSlots = allSlots.filter((sl) => {
+            if (bookedSet.has(sl.toUpperCase())) return false;
+            if (isToday && slotToMins(sl) <= nowMins) return false;
+            return true;
+          });
+
 
           if (!freeSlots.length) {
             selectEl.innerHTML = `<option value="">No free slots on this date</option>`;
@@ -3053,17 +3072,21 @@ weight, address,
                 const snap = await getDocs(
                   query(collection(db, "appointments"), where("patientPhone", "==", target.patientPhone))
                 );
-                for (const d of snap.docs) {
+                                for (const d of snap.docs) {
                   const apData = d.data();
-                  if (apData.status !== "Completed" && apData.status !== "Cancelled") {
-                    await updateDoc(doc(db, "appointments", d.id), {
-                      date: target.newDate,
-                      timeSlot: target.newSlot,
-                      time: target.newSlot,
-                      status: "Booked"
-                    });
-                  }
+                  if (apData.status === "Completed" || apData.status === "Cancelled") continue;
+                  const docToken = String(apData.token || d.id.slice(-5)).toUpperCase();
+                  const reqToken = String(target.tokenCode || "").toUpperCase();
+                  if (reqToken && docToken !== reqToken) continue;
+                  await updateDoc(doc(db, "appointments", d.id), {
+                    date: target.newDate,
+                    timeSlot: target.newSlot,
+                    time: target.newSlot,
+                    status: "Booked"
+                  });
+                  break;
                 }
+
                 if (typeof loadDoctorBookings === "function") await loadDoctorBookings();
                 if (typeof renderDoctorSlots === "function") await renderDoctorSlots();
                 if (typeof loadReceptionBookings === "function") await loadReceptionBookings();
