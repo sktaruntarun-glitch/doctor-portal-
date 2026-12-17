@@ -492,6 +492,20 @@
       <!-- E. ADMIN DASHBOARD -->
       <div id="adminDashboard" class="hidden">
         <div id="adminRevenueBox" class="card"></div>
+<!-- Admin Platform & Representative Summary (Option A: Doctor ki private income yahan nahi dikhegi) -->
+<details id="adminEodBox" class="card" style="background:#eff6ff; border:1px solid #93c5fd; margin-bottom:12px;" ontoggle="if(this.open) window.loadAdminEodSummary()">
+  <summary style="font-size:13px; font-weight:800; color:#1e40af; cursor:pointer; outline:none;">
+    📊 Platform Collection &amp; Representative Summary ▾
+  </summary>
+  <div style="margin-top:10px; font-size:12px; color:#1e293b;">
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+      <label style="margin:0; font-weight:700;">Date:</label>
+      <input id="adminEodDateInp" type="date" onchange="window.loadAdminEodSummary()" style="width:auto; padding:4px 8px; margin:0;" />
+      <button type="button" class="btn-primary" style="width:auto; padding:4px 10px; font-size:11px;" onclick="window.loadAdminEodSummary()">Refresh</button>
+    </div>
+    <div id="adminEodStats">Click Refresh to load summary...</div>
+  </div>
+</details>
 
         <!-- Registered Doctors -->
         <div class="card">
@@ -2148,6 +2162,87 @@ const address = document.getElementById("recPatientAddress").value.trim();
       `;
       }).join("");
     };
+        window.loadAdminEodSummary = async function() {
+      const statsDiv = document.getElementById("adminEodStats");
+      const dateInp = document.getElementById("adminEodDateInp");
+      if (!statsDiv || !dateInp) return;
+
+      if (!dateInp.value) {
+        dateInp.value = (typeof todayStr === "function") ? todayStr() : new Date().toISOString().slice(0, 10);
+      }
+
+      statsDiv.innerHTML = "Loading...";
+      try {
+        const snap = await getDocs(
+          query(collection(db, "appointments"), where("date", "==", dateInp.value))
+        );
+        let totalAppts = 0, onlineCount = 0, walkinCount = 0, cancelledCount = 0;
+        let onlineBookingFee = 0, adminCutTotal = 0, repPayableTotal = 0;
+        const repMap = {};
+
+        snap.forEach((d) => {
+          const a = d.data();
+          if (a.status === "Cancelled") {
+            cancelledCount++;
+            return;
+          }
+          totalAppts++;
+          if (a.bookingSource === "reception") {
+            walkinCount++;
+          } else {
+            onlineCount++;
+            onlineBookingFee += Number(a.bookingFee || 0);
+          }
+          const aCut = Number(a.adminTotalCut || 0);
+          const rNet = Number(a.repNetPayable || 0);
+          adminCutTotal += aCut;
+          repPayableTotal += rNet;
+
+          if (a.soulCode) {
+            if (!repMap[a.soulCode]) repMap[a.soulCode] = { count: 0, net: 0 };
+            repMap[a.soulCode].count++;
+            repMap[a.soulCode].net += rNet;
+          }
+        });
+
+        const repRows = Object.keys(repMap).map(code =>
+          `<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px dashed #cbd5e1;">
+            <span><b>${code}</b> (${repMap[code].count} bookings)</span>
+            <span>₹${repMap[code].net.toFixed(2)}</span>
+          </div>`
+        ).join("");
+
+        statsDiv.innerHTML = `
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div style="background:#fff; padding:8px; border-radius:8px; border:1px solid #bfdbfe;">
+              <div style="color:#64748b; font-size:11px;">Total Bookings</div>
+              <div style="font-size:15px; font-weight:800; color:#0f172a;">${totalAppts} <span style="font-size:11px; font-weight:600; color:#64748b;">(${onlineCount} Online, ${walkinCount} Walk-in)</span></div>
+            </div>
+            <div style="background:#fff; padding:8px; border-radius:8px; border:1px solid #bfdbfe;">
+              <div style="color:#64748b; font-size:11px;">Cancelled</div>
+              <div style="font-size:15px; font-weight:800; color:#dc2626;">${cancelledCount}</div>
+            </div>
+            <div style="background:#fff; padding:8px; border-radius:8px; border:1px solid #bfdbfe;">
+              <div style="color:#64748b; font-size:11px;">Online Booking Fee</div>
+              <div style="font-size:15px; font-weight:800; color:#1d4ed8;">₹${onlineBookingFee.toFixed(2)}</div>
+            </div>
+            <div style="background:#fff; padding:8px; border-radius:8px; border:1px solid #bfdbfe;">
+              <div style="color:#64748b; font-size:11px;">Admin Cut Total</div>
+              <div style="font-size:15px; font-weight:800; color:#15803d;">₹${adminCutTotal.toFixed(2)}</div>
+            </div>
+          </div>
+          <div style="margin-top:8px; background:#1e40af; color:#fff; padding:8px 10px; border-radius:8px; display:flex; justify-content:space-between; font-weight:800;">
+            <span>Total Rep Net Payable</span>
+            <span>₹${repPayableTotal.toFixed(2)}</span>
+          </div>
+          ${repRows ? `<div style="margin-top:8px; background:#fff; padding:8px; border-radius:8px; border:1px solid #bfdbfe;"><div style="font-weight:700; margin-bottom:4px;">Representative Breakdown:</div>${repRows}</div>` : ""}
+        `;
+      } catch (err) {
+        console.error(err);
+        statsDiv.innerHTML = "Error loading summary.";
+      }
+    };
+
     window.loadDoctorEodSummary = async function() {
       const statsDiv = document.getElementById("docEodStats");
       const dateInp = document.getElementById("docEodDateInp");
