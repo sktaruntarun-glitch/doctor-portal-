@@ -322,6 +322,15 @@
     <div id="docEodStats">Click Refresh to load summary...</div>
   </div>
 </details>
+<!-- Step 2: Doctor's Booking QR Code & Shareable Link -->
+<details id="docBookingQrBox" class="card" style="background:#eff6ff; border:1px solid #93c5fd; margin-bottom:12px;" ontoggle="if(this.open) window.renderDoctorBookingQr()">
+  <summary style="font-size:13px; font-weight:800; color:#1e40af; cursor:pointer; outline:none;">
+    📱 My Booking QR Code &amp; Link ▾
+  </summary>
+  <div style="margin-top:10px; text-align:center; font-size:12px; color:#1e293b;">
+    <div id="docBookingQrContent">Click to generate your clinic booking QR...</div>
+  </div>
+</details>
 
         <div class="card">
           <div id="doctorProfileCard"></div>
@@ -2242,6 +2251,35 @@ const address = document.getElementById("recPatientAddress").value.trim();
         console.error(err);
         statsDiv.innerHTML = "Error loading summary.";
       }
+    };
+    window.renderDoctorBookingQr = function() {
+      const box = document.getElementById("docBookingQrContent");
+      if (!box) return;
+
+      const docId = (typeof currentDoctorData !== "undefined" && currentDoctorData?.id)
+        || (typeof currentUserData !== "undefined" && (currentUserData?.id || currentUserData?.uid || currentUserData?.doctorId))
+        || (typeof auth !== "undefined" && auth.currentUser?.uid)
+        || "";
+
+      if (!docId) {
+        box.innerHTML = "Doctor ID not loaded.";
+        return;
+      }
+
+      const baseUrl = window.location.origin + window.location.pathname;
+      const bookingUrl = `${baseUrl}?doc=${encodeURIComponent(docId)}`;
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(bookingUrl)}`;
+
+      box.innerHTML = `
+        <img id="docQrImg" src="${qrUrl}" alt="Booking QR" style="width:180px; height:180px; border:2px solid #93c5fd; border-radius:10px; padding:6px; background:#fff;" />
+        <div style="margin-top:8px; word-break:break-all; font-size:11px; color:#334155; background:#fff; padding:6px 8px; border-radius:6px; border:1px solid #cbd5e1;">
+          ${bookingUrl}
+        </div>
+        <div style="display:flex; gap:8px; justify-content:center; margin-top:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-primary" style="width:auto; padding:6px 12px; font-size:12px;" onclick="navigator.clipboard.writeText('${bookingUrl}').then(()=>alert('Booking link copied!'))">📋 Copy Link</button>
+          <a href="${qrUrl}" target="_blank" download="clinic-booking-qr.png" class="btn-success" style="text-decoration:none; width:auto; padding:6px 12px; font-size:12px; display:inline-block;">⬇️ Download QR</a>
+        </div>
+      `;
     };
 
     window.loadDoctorEodSummary = async function() {
