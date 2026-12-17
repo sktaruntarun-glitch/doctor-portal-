@@ -1999,7 +1999,8 @@ const address = document.getElementById("recPatientAddress").value.trim();
 
         window.openRecPaymentModal = function(apptId, patientName, tokenCode, defaultFee, defaultMed) {
       document.getElementById("medPayModal")?.remove();
-      const docUpi = (recDocData && recDocData.upiId) ? String(recDocData.upiId).trim() : "";
+            const docUpi = String(currentUserData?.clinicUpiId || recDocData?.clinicUpiId || recDocData?.upiId || "").trim();
+
       const docName = (recDocData && recDocData.name) ? recDocData.name : "Clinic";
 
       const modal = document.createElement("div");
