@@ -2285,6 +2285,24 @@ const address = document.getElementById("recPatientAddress").value.trim();
         statsDiv.innerHTML = "Error loading summary.";
       }
     };
+        window.downloadDoctorQr = async function(qrUrl, fileName) {
+      try {
+        const res = await fetch(qrUrl);
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = fileName || "clinic-booking-qr.png";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(blobUrl);
+      } catch (err) {
+        alert("Auto-download failed. Opening image — please long-press to save.");
+        window.open(qrUrl, "_blank");
+      }
+    };
+
     window.renderDoctorBookingQr = function() {
       const box = document.getElementById("docBookingQrContent");
       if (!box) return;
@@ -2301,7 +2319,7 @@ const address = document.getElementById("recPatientAddress").value.trim();
 
       const baseUrl = window.location.origin + window.location.pathname;
       const bookingUrl = `${baseUrl}?doc=${encodeURIComponent(docId)}`;
-      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(bookingUrl)}`;
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(bookingUrl)}`;
 
       box.innerHTML = `
         <img id="docQrImg" src="${qrUrl}" alt="Booking QR" style="width:180px; height:180px; border:2px solid #93c5fd; border-radius:10px; padding:6px; background:#fff;" />
@@ -2310,7 +2328,7 @@ const address = document.getElementById("recPatientAddress").value.trim();
         </div>
         <div style="display:flex; gap:8px; justify-content:center; margin-top:8px; flex-wrap:wrap;">
           <button type="button" class="btn-primary" style="width:auto; padding:6px 12px; font-size:12px;" onclick="navigator.clipboard.writeText('${bookingUrl}').then(()=>alert('Booking link copied!'))">📋 Copy Link</button>
-          <a href="${qrUrl}" target="_blank" download="clinic-booking-qr.png" class="btn-success" style="text-decoration:none; width:auto; padding:6px 12px; font-size:12px; display:inline-block;">⬇️ Download QR</a>
+          <button type="button" class="btn-success" style="width:auto; padding:6px 12px; font-size:12px;" onclick="window.downloadDoctorQr('${qrUrl}', 'clinic-booking-qr.png')">⬇️ Download QR</button>
         </div>
       `;
     };
