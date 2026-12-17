@@ -1418,12 +1418,24 @@
       filterDoctors();
     }
 
+        // Check if the page was opened via a doctor's QR code (?doc=DOCTOR_ID)
+    const urlParams = new URLSearchParams(window.location.search);
+    let qrSelectedDocId = (urlParams.get("doc") || "").trim();
+
+    window.clearQrDoctorFilter = function() {
+      qrSelectedDocId = "";
+      // Remove ?doc=... from the address bar without reloading the page
+      const cleanUrl = window.location.origin + window.location.pathname;
+      window.history.replaceState({}, document.title, cleanUrl);
+      filterDoctors();
+    };
+
     window.filterDoctors = function() {
       const box = document.getElementById("doctorsList");
       const term = (document.getElementById("docSearchInput").value || "").toLowerCase().trim();
       const specVal = (document.getElementById("docSpecFilter").value || "").toLowerCase().trim();
 
-      const filtered = verifiedDoctorsCache.filter(info => {
+      let filtered = verifiedDoctorsCache.filter(info => {
         const matchText = !term ||
           (info.name || "").toLowerCase().includes(term) ||
           (info.clinicName || "").toLowerCase().includes(term) ||
@@ -1433,7 +1445,27 @@
         return matchText && matchSpec;
       });
 
-      box.innerHTML = filtered.length === 0 ? "<p>No matching doctor found.</p>" : "";
+      // Auto-select the specific doctor if opened via ?doc=DOCTOR_ID QR/Link
+      if (qrSelectedDocId && !term && !specVal) {
+        const qrMatch = verifiedDoctorsCache.filter(info => info.id === qrSelectedDocId);
+        if (qrMatch.length > 0) {
+          filtered = qrMatch;
+        }
+      }
+
+      box.innerHTML = "";
+      if (qrSelectedDocId && !term && !specVal && filtered.length === 1) {
+        box.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; background:#eff6ff; border:1px solid #93c5fd; border-radius:8px; padding:8px 12px; margin-bottom:10px; font-size:12px; color:#1e40af;">
+            <span><strong>Direct Booking Link:</strong> Showing selected doctor</span>
+            <button type="button" onclick="clearQrDoctorFilter()" style="background:#1e40af; color:#fff; border:none; border-radius:6px; padding:4px 10px; font-size:11px; cursor:pointer; width:auto;">Show All Doctors</button>
+          </div>
+        `;
+      } else if (filtered.length === 0) {
+        box.innerHTML = "<p>No matching doctor found.</p>";
+        return;
+      }
+
       filtered.forEach(info => {
         const upiLink = `upi://pay?pa=${encodeURIComponent(ADMIN_UPI_ID)}&pn=${encodeURIComponent(ADMIN_NAME)}&am=${BOOKING_FEE}&cu=INR`;
         const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(upiLink)}`;
@@ -1489,6 +1521,7 @@
         loadPatSlots(info.id);
       });
     };
+
 
     window.openPayBox = function(docId) {
       const date = document.getElementById(`date_${docId}`).value;
