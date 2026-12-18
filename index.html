@@ -1680,10 +1680,16 @@
       loadPatientBookings();
     };
 
-            let currentPatientTab = "upcoming";
+                let currentPatientTab = "upcoming";
+    let patientPastDateFilter = "";
 
     window.switchPatientTab = function(tab) {
       currentPatientTab = tab;
+      loadPatientBookings();
+    };
+
+    window.setPatientPastDate = function(dateVal) {
+      patientPastDateFilter = dateVal || "";
       loadPatientBookings();
     };
 
@@ -1697,10 +1703,15 @@
       const today = todayStr();
       const upcomingList = allList.filter(bk => (bk.date || "").trim() >= today);
       const pastList = allList.filter(bk => (bk.date || "").trim() < today);
-      const activeList = currentPatientTab === "upcoming" ? upcomingList : pastList;
+
+      const filteredPastList = patientPastDateFilter
+        ? pastList.filter(bk => (bk.date || "").trim() === patientPastDateFilter)
+        : pastList;
+
+      const activeList = currentPatientTab === "upcoming" ? upcomingList : filteredPastList;
 
       const tabsHtml = `
-        <div style="display:flex; gap:8px; margin-bottom:12px;">
+        <div style="display:flex; gap:8px; margin-bottom:10px;">
           <button type="button" onclick="switchPatientTab('upcoming')"
             style="flex:1; padding:8px; border-radius:8px; border:1px solid #1e3a8a; font-size:12px; font-weight:600; cursor:pointer;
             background:${currentPatientTab === 'upcoming' ? '#1e3a8a' : '#fff'};
@@ -1716,11 +1727,26 @@
         </div>
       `;
 
+      const dateFilterHtml = currentPatientTab === "past" ? `
+        <div style="display:flex; gap:8px; align-items:center; margin-bottom:12px; background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #cbd5e1;">
+          <input type="date" value="${patientPastDateFilter}" onchange="setPatientPastDate(this.value)"
+            style="flex:1; padding:6px 8px; border:1px solid #94a3b8; border-radius:6px; font-size:12px; margin:0;" />
+          ${patientPastDateFilter ? `<button type="button" onclick="setPatientPastDate('')"
+            style="width:auto; padding:6px 12px; border-radius:6px; border:1px solid #64748b; background:#fff; color:#334155; font-size:12px; font-weight:600; cursor:pointer;">
+            Clear
+          </button>` : ""}
+        </div>
+      ` : "";
+
       let cardsHtml = "";
       if (activeList.length === 0) {
-        cardsHtml = currentPatientTab === "upcoming"
-          ? "<p>No upcoming appointments found.</p>"
-          : "<p>No past appointments or lab reports found.</p>";
+        if (currentPatientTab === "upcoming") {
+          cardsHtml = "<p>No upcoming appointments found.</p>";
+        } else if (patientPastDateFilter) {
+          cardsHtml = `<p>No past appointments or lab reports found for <b>${patientPastDateFilter}</b>.</p>`;
+        } else {
+          cardsHtml = "<p>No past appointments or lab reports found.</p>";
+        }
       } else {
         activeList.forEach(bk => {
           const token = bk.id.slice(-5).toUpperCase();
@@ -1759,12 +1785,8 @@
           </div>`;
         });
       }
-
-      box.innerHTML = tabsHtml + cardsHtml;
+      box.innerHTML = tabsHtml + dateFilterHtml + cardsHtml;
     }
-
-
-
     // ==================== DOCTOR APPOINTMENTS & RESCHEDULE ====================
     window.updateBookingStatus = async function(bkId, newStatus, roleView) {
       if (newStatus === "Completed") {
