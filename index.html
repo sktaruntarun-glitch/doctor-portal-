@@ -455,6 +455,21 @@
             <div id="doctorRecList"></div>
           </div>
         </div>
+        <div id="docTabPane_staff" style="display:none;">
+  <div class="card">
+    <div class="section-title">Clinic Staff (Lab Reports Only • Max 1)</div>
+    <p id="docStaffHelperText" style="font-size:12px; color:#64748b; margin:0 0 8px;">
+      Add 1 Clinic Staff member to manage Google Drive Lab Report links. No Admin approval required.
+    </p>
+    <div id="docAddStaffForm">
+      <input id="staffName" type="text" placeholder="Staff Name" />
+      <input id="staffPhone" type="tel" placeholder="Staff Phone (10 digits)" maxlength="10" />
+      <input id="staffEmail" type="email" placeholder="Staff Email" />
+      <button type="button" class="btn-primary" onclick="addDoctorStaff()">Add &amp; Activate Staff</button>
+    </div>
+    <div id="doctorStaffList" style="margin-top:10px;"></div>
+  </div>
+</div>
       </div>
 
       <!-- C. REPRESENTATIVE DASHBOARD -->
@@ -995,7 +1010,7 @@
           soulSec.classList.add("hidden");
         }
         loadDoctorReceptionists();
-
+        loadDoctorStaff();
         const dt = document.getElementById("docManageDate");
         dt.min = todayStr();
         dt.max = maxFiveDayStr();
@@ -1014,6 +1029,9 @@
         const rdt = document.getElementById("recBookingDate");
         if (rdt && !rdt.value) rdt.value = todayStr();
         loadReceptionistDashboard();
+      } else if (d.role === "staff") {
+        showDashboardShell(d.name, "CLINIC STAFF", "staffDashboard");
+        loadStaffDashboard();
       } else if (d.role === "admin") {
         showDashboardShell(d.name, "ADMIN", "adminDashboard");
         const adt = document.getElementById("adminManageDate");
@@ -1030,7 +1048,7 @@
 
     // ==================== DOCTOR PROFILE & TABS ====================
     window.switchDoctorTab = function(tabKey) {
-      ["appt", "reps", "rec"].forEach(k => {
+            ["appt", "reps", "rec", "staff"].forEach(k => {
         const pane = document.getElementById(`docTabPane_${k}`);
         const btn = document.getElementById(`docTabBtn_${k}`);
         if (pane) pane.style.display = k === tabKey ? "block" : "none";
@@ -1973,6 +1991,74 @@
         </div>`;
       });
       box.innerHTML = html;
+    };
+    // ==================== CLINIC STAFF (DOCTOR APPROVAL ONLY • MAX 1) ====================
+    window.addDoctorStaff = async function() {
+      const name = document.getElementById("staffName").value.trim();
+      const phone = document.getElementById("staffPhone").value.replace(/\D/g, "").slice(-10);
+      const email = document.getElementById("staffEmail").value.trim().toLowerCase();
+
+      if (!name || phone.length !== 10 || !email) {
+        return alert("Please enter Staff Name, 10-digit Phone, and Email.");
+      }
+
+      // Check strict 1-staff limit
+      const existingSnap = await getDocs(query(collection(db, "staff"), where("doctorId", "==", currentDoctorId)));
+      if (!existingSnap.empty) {
+        return alert("You already have 1 Clinic Staff. Please remove the existing staff first.");
+      }
+
+      const staffCode = "STF" + Math.random().toString(36).substring(2, 7).toUpperCase();
+      await addDoc(collection(db, "staff"), {
+        doctorId: currentDoctorId,
+        doctorName: currentUserData?.name || "",
+        clinicName: currentUserData?.clinicName || "",
+        name,
+        phone,
+        email,
+        staffCode,
+        approved: true, // Direct doctor approval (No Admin approval needed)
+        createdAt: new Date().toISOString()
+      });
+
+      ["staffName", "staffPhone", "staffEmail"].forEach(id => (document.getElementById(id).value = ""));
+      alert(`Clinic Staff added & activated! Code: ${staffCode}`);
+      loadDoctorStaff();
+    };
+
+    window.loadDoctorStaff = async function() {
+      const box = document.getElementById("doctorStaffList");
+      if (!box) return;
+      const snap = await getDocs(query(collection(db, "staff"), where("doctorId", "==", currentDoctorId)));
+      const staffForm = document.getElementById("docAddStaffForm");
+      const staffHint = document.getElementById("docStaffHelperText");
+      if (staffForm) staffForm.style.display = snap.empty ? "block" : "none";
+      if (staffHint) staffHint.style.display = snap.empty ? "block" : "none";
+
+      if (snap.empty) {
+        box.innerHTML = '<p style="font-size:12px; color:#64748b;">No clinic staff added yet.</p>';
+        return;
+      }
+      let html = "";
+      snap.forEach(d => {
+        const s = d.data();
+        html += `<div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:8px; margin-bottom:6px; font-size:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>${s.name} (${s.phone})</strong>
+            <span class="badge badge-approved">Active</span>
+          </div>
+          <div style="margin-top:4px;">Staff Code: <b>${s.staffCode}</b> • Email: <b>${s.email}</b></div>
+          <button type="button" class="btn-danger" style="padding:4px 8px; font-size:11px; margin-top:6px;" onclick="deleteStaff('${d.id}')">Remove</button>
+        </div>`;
+      });
+      box.innerHTML = html;
+    };
+
+    window.deleteStaff = async function(staffId) {
+      if (!confirm("Remove this Clinic Staff? They will lose access to lab reports.")) return;
+      await deleteDoc(doc(db, "staff", staffId));
+      alert("Clinic Staff removed.");
+      loadDoctorStaff();
     };
 
     window.loadReceptionistDashboard = async function() {
