@@ -1680,51 +1680,89 @@
       loadPatientBookings();
     };
 
-        async function loadPatientBookings() {
+            let currentPatientTab = "upcoming";
+
+    window.switchPatientTab = function(tab) {
+      currentPatientTab = tab;
+      loadPatientBookings();
+    };
+
+    async function loadPatientBookings() {
       const box = document.getElementById("patientBookings");
       const snap = await getDocs(query(collection(db, "appointments"), where("patientId", "==", currentUserData.uid)));
-      let pList = [];
-      snap.forEach(b => pList.push({ id: b.id, ...b.data() }));
-      pList.sort((a, b) => getSlotTimestamp(b.date, b.timeSlot).localeCompare(getSlotTimestamp(a.date, a.timeSlot)));
+      let allList = [];
+      snap.forEach(b => allList.push({ id: b.id, ...b.data() }));
+      allList.sort((a, b) => getSlotTimestamp(b.date, b.timeSlot).localeCompare(getSlotTimestamp(a.date, a.timeSlot)));
 
-      box.innerHTML = pList.length === 0 ? "<p>No appointments found.</p>" : "";
-      pList.forEach(bk => {
-        const token = bk.id.slice(-5).toUpperCase();
-        const feeDisplay = bk.followupNote ? bk.followupNote : `₹${bk.fee || 0}`;
-        let slipBanner = "";
-        if (bk.status === "Pending Verification") {
-          slipBanner = `<div style="margin-top:8px; padding:8px 10px; background:#fffbeb; border:1px solid #f59e0b; border-radius:6px; font-size:12px; color:#92400e;">
-            ⏳ <b>Payment Verification Pending</b> (UTR: ${bk.utrNumber || bk.utr || "N/A"}) — Confirmed clinic slip appears once Admin verifies payment.
+      const today = todayStr();
+      const upcomingList = allList.filter(bk => (bk.date || "").trim() >= today);
+      const pastList = allList.filter(bk => (bk.date || "").trim() < today);
+      const activeList = currentPatientTab === "upcoming" ? upcomingList : pastList;
+
+      const tabsHtml = `
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
+          <button type="button" onclick="switchPatientTab('upcoming')"
+            style="flex:1; padding:8px; border-radius:8px; border:1px solid #1e3a8a; font-size:12px; font-weight:600; cursor:pointer;
+            background:${currentPatientTab === 'upcoming' ? '#1e3a8a' : '#fff'};
+            color:${currentPatientTab === 'upcoming' ? '#fff' : '#1e3a8a'};">
+            Upcoming (${upcomingList.length})
+          </button>
+          <button type="button" onclick="switchPatientTab('past')"
+            style="flex:1; padding:8px; border-radius:8px; border:1px solid #1e3a8a; font-size:12px; font-weight:600; cursor:pointer;
+            background:${currentPatientTab === 'past' ? '#1e3a8a' : '#fff'};
+            color:${currentPatientTab === 'past' ? '#fff' : '#1e3a8a'};">
+            Past &amp; Lab Reports (${pastList.length})
+          </button>
+        </div>
+      `;
+
+      let cardsHtml = "";
+      if (activeList.length === 0) {
+        cardsHtml = currentPatientTab === "upcoming"
+          ? "<p>No upcoming appointments found.</p>"
+          : "<p>No past appointments or lab reports found.</p>";
+      } else {
+        activeList.forEach(bk => {
+          const token = bk.id.slice(-5).toUpperCase();
+          const feeDisplay = bk.followupNote ? bk.followupNote : `₹${bk.fee || 0}`;
+          let slipBanner = "";
+          if (bk.status === "Pending Verification") {
+            slipBanner = `<div style="margin-top:8px; padding:8px 10px; background:#fffbeb; border:1px solid #f59e0b; border-radius:6px; font-size:12px; color:#92400e;">
+              ⏳ <b>Payment Verification Pending</b> (UTR: ${bk.utrNumber || bk.utr || "N/A"}) — Confirmed clinic slip appears once Admin verifies payment.
+            </div>`;
+          } else if (bk.status === "Booked") {
+            slipBanner = `<div style="margin-top:8px; padding:10px; background:#ecfdf5; border:1.5px solid #10b981; border-radius:8px; font-size:12px; color:#065f46;">
+              <div style="font-weight:700; font-size:13px; color:#047857; margin-bottom:3px;">✅ Confirmed Appointment Slip (Token #${token})</div>
+              <div>Patient: <b>${bk.patientName}</b> ${bk.patientAge ? `(${bk.patientAge}y${bk.patientGender ? ", " + bk.patientGender : ""})` : ""}</div>
+              <div>Doctor: <b>${bk.doctorName}</b> ${bk.clinicName ? `• ${bk.clinicName}` : ""}</div>
+              <div>Schedule: <b>${bk.date}</b> at <b>${bk.timeSlot || ""}</b></div>
+              <div>Clinic Fee: <b>${feeDisplay}</b></div>
+              <div style="margin-top:4px; font-size:11px; color:#059669;">📸 Take a screenshot of this confirmed slip to show at the clinic.</div>
+            </div>`;
+          }
+
+          const reportBtn = bk.reportUrl
+            ? `<div style="margin-top:8px;">
+                 <a href="${bk.reportUrl}" target="_blank" rel="noopener noreferrer" class="btn-success" style="display:inline-block; text-decoration:none; width:auto; padding:6px 12px; font-size:12px;">
+                   📄 View / Download Lab Report
+                 </a>
+               </div>`
+            : "";
+
+          cardsHtml += `<div class="card">
+            <strong>${bk.doctorName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
+            <p style="margin:4px 0; font-size:12px; color:#334155;">Patient: <b>${bk.patientName}</b></p>
+            <p>${bk.clinicName ? bk.clinicName + " • " : ""}Date: ${bk.date} ${bk.timeSlot ? "• Time: <b>" + bk.timeSlot + "</b>" : ""}</p>
+            <p style="font-size:12px; color:#0f294a;">Clinic Fee: <b>${feeDisplay}</b> ${bk.bookingFee ? "• Booking Fee: ₹" + bk.bookingFee : ""}</p>
+            ${slipBanner}
+            ${reportBtn}
           </div>`;
-        } else if (bk.status === "Booked") {
-          slipBanner = `<div style="margin-top:8px; padding:10px; background:#ecfdf5; border:1.5px solid #10b981; border-radius:8px; font-size:12px; color:#065f46;">
-            <div style="font-weight:700; font-size:13px; color:#047857; margin-bottom:3px;">✅ Confirmed Appointment Slip (Token #${token})</div>
-            <div>Patient: <b>${bk.patientName}</b> ${bk.patientAge ? `(${bk.patientAge}y${bk.patientGender ? ", " + bk.patientGender : ""})` : ""}</div>
-            <div>Doctor: <b>${bk.doctorName}</b> ${bk.clinicName ? `• ${bk.clinicName}` : ""}</div>
-            <div>Schedule: <b>${bk.date}</b> at <b>${bk.timeSlot || ""}</b></div>
-            <div>Clinic Fee: <b>${feeDisplay}</b></div>
-            <div style="margin-top:4px; font-size:11px; color:#059669;">📸 Take a screenshot of this confirmed slip to show at the clinic.</div>
-          </div>`;
-        }
+        });
+      }
 
-        const reportBtn = bk.reportUrl
-          ? `<div style="margin-top:8px;">
-               <a href="${bk.reportUrl}" target="_blank" rel="noopener noreferrer" class="btn-success" style="display:inline-block; text-decoration:none; width:auto; padding:6px 12px; font-size:12px;">
-                 📄 View / Download Lab Report
-               </a>
-             </div>`
-          : "";
-
-        box.innerHTML += `<div class="card">
-          <strong>${bk.doctorName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
-          <p style="margin:4px 0; font-size:12px; color:#334155;">Patient: <b>${bk.patientName}</b></p>
-          <p>${bk.clinicName ? bk.clinicName + " • " : ""}Date: ${bk.date} ${bk.timeSlot ? "• Time: <b>" + bk.timeSlot + "</b>" : ""}</p>
-          <p style="font-size:12px; color:#0f294a;">Clinic Fee: <b>${feeDisplay}</b> ${bk.bookingFee ? "• Booking Fee: ₹" + bk.bookingFee : ""}</p>
-          ${slipBanner}
-          ${reportBtn}
-        </div>`;
-      });
+      box.innerHTML = tabsHtml + cardsHtml;
     }
+
 
 
     // ==================== DOCTOR APPOINTMENTS & RESCHEDULE ====================
