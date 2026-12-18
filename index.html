@@ -1680,15 +1680,14 @@
       loadPatientBookings();
     };
 
-    async function loadPatientBookings() {
+        async function loadPatientBookings() {
       const box = document.getElementById("patientBookings");
       const snap = await getDocs(query(collection(db, "appointments"), where("patientId", "==", currentUserData.uid)));
       let pList = [];
       snap.forEach(b => pList.push({ id: b.id, ...b.data() }));
       pList.sort((a, b) => getSlotTimestamp(b.date, b.timeSlot).localeCompare(getSlotTimestamp(a.date, a.timeSlot)));
-      pList = pList.filter(bk => (bk.date || "").trim() >= todayStr());
 
-      box.innerHTML = pList.length === 0 ? "<p>No upcoming appointments found.</p>" : "";
+      box.innerHTML = pList.length === 0 ? "<p>No appointments found.</p>" : "";
       pList.forEach(bk => {
         const token = bk.id.slice(-5).toUpperCase();
         const feeDisplay = bk.followupNote ? bk.followupNote : `₹${bk.fee || 0}`;
@@ -1707,15 +1706,26 @@
             <div style="margin-top:4px; font-size:11px; color:#059669;">📸 Take a screenshot of this confirmed slip to show at the clinic.</div>
           </div>`;
         }
+
+        const reportBtn = bk.reportUrl
+          ? `<div style="margin-top:8px;">
+               <a href="${bk.reportUrl}" target="_blank" rel="noopener noreferrer" class="btn-success" style="display:inline-block; text-decoration:none; width:auto; padding:6px 12px; font-size:12px;">
+                 📄 View / Download Lab Report
+               </a>
+             </div>`
+          : "";
+
         box.innerHTML += `<div class="card">
           <strong>${bk.doctorName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
           <p style="margin:4px 0; font-size:12px; color:#334155;">Patient: <b>${bk.patientName}</b></p>
           <p>${bk.clinicName ? bk.clinicName + " • " : ""}Date: ${bk.date} ${bk.timeSlot ? "• Time: <b>" + bk.timeSlot + "</b>" : ""}</p>
           <p style="font-size:12px; color:#0f294a;">Clinic Fee: <b>${feeDisplay}</b> ${bk.bookingFee ? "• Booking Fee: ₹" + bk.bookingFee : ""}</p>
           ${slipBanner}
+          ${reportBtn}
         </div>`;
       });
     }
+
 
     // ==================== DOCTOR APPOINTMENTS & RESCHEDULE ====================
     window.updateBookingStatus = async function(bkId, newStatus, roleView) {
