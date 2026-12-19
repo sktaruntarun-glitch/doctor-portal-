@@ -455,6 +455,7 @@
               <button type="button" class="btn-success" style="width:100%;" onclick="addDoctorReceptionist()">Add Receptionist</button>
             </div>
             <div id="doctorRecList"></div>
+            <div id="docPayEditRequestsBox" style="margin-top:12px;"></div>
           </div>
         </div>
         <div id="docTabPane_staff" style="display:none;">
@@ -2045,6 +2046,7 @@
         </div>`;
       });
       box.innerHTML = html;
+            if (window.loadDocPaymentEditRequests) window.loadDocPaymentEditRequests();
     };
     // ==================== CLINIC STAFF (DOCTOR APPROVAL ONLY • MAX 1) ====================
     window.addDoctorStaff = async function() {
@@ -2575,6 +2577,84 @@ const address = document.getElementById("recPatientAddress").value.trim();
         alert("Request Doctor ko bhej di gayi hai!");
         window.loadReceptionBookings();
       };
+    };
+    // ==================== DOCTOR: PAYMENT EDIT APPROVALS ====================
+    window.loadDocPaymentEditRequests = async function() {
+      const box = document.getElementById("docPayEditRequestsBox");
+      if (!box || !currentUserData?.uid) return;
+
+      const snap = await getDocs(
+        query(collection(db, "appointments"), where("doctorId", "==", currentUserData.uid))
+      );
+
+      const pending = [];
+      snap.forEach(d => {
+        const data = d.data();
+        if (data.paymentEditRequest && data.paymentEditRequest.status === "Pending") {
+          pending.push({ id: d.id, ...data });
+        }
+      });
+
+      if (pending.length === 0) {
+        box.innerHTML = "";
+        return;
+      }
+
+      box.innerHTML = `
+        <div class="card" style="border:1.5px solid #f59e0b; background:#fffbeb;">
+          <div class="section-title" style="color:#92400e;">🔒 Pending Payment Edit Requests (${pending.length})</div>
+          ${pending.map(b => {
+            const r = b.paymentEditRequest;
+            const tok = b.token || b.id.slice(-5).toUpperCase();
+            const oldTotal = Number(b.totalPaid ?? (Number(b.doctorFeeAmount || 0) + Number(b.medicineAmount || 0)));
+            const oldMode = b.paymentMode || "Cash";
+            return `
+              <div style="background:#fff; border:1px solid #fcd34d; border-radius:8px; padding:10px; margin-top:8px; font-size:12px;">
+                <div style="font-weight:700; color:#0f172a;">${b.patientName} (#${tok}) • ${b.date}</div>
+                <div style="color:#475569; margin:3px 0;">
+                  Purana: <b>₹${oldTotal} (${oldMode})</b> →
+                  Naya: <b style="color:#15803d;">₹${r.newTotal} (${r.newMode})</b>
+                </div>
+                <div style="color:#92400e; margin-bottom:6px;">Reason: <i>"${r.reason}"</i></div>
+                <div style="display:flex; gap:8px;">
+                  <button type="button" class="btn-success" style="flex:1; padding:6px; font-size:11px;"
+                    onclick="window.approvePaymentEdit('${b.id}', ${r.newFee}, ${r.newMed}, '${r.newMode}')">
+                    ✓ Approve
+                  </button>
+                  <button type="button" class="btn-danger" style="flex:1; padding:6px; font-size:11px;"
+                    onclick="window.rejectPaymentEdit('${b.id}')">
+                    ✕ Reject
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    };
+
+    window.approvePaymentEdit = async function(apptId, newFee, newMed, newMode) {
+      if (!confirm("Kya aap is payment edit ko Approve karna chahte hain?")) return;
+      const total = Number(newFee) + Number(newMed);
+      await updateDoc(doc(db, "appointments", apptId), {
+        doctorFeeAmount: Number(newFee),
+        medicineAmount: Number(newMed),
+        totalPaid: total,
+        paymentMode: newMode,
+        editedBy: "Receptionist (Approved by Dr.)",
+        paymentEditRequest: null
+      });
+      alert("Payment edit approved & updated!");
+      window.loadDocPaymentEditRequests();
+    };
+
+    window.rejectPaymentEdit = async function(apptId) {
+      if (!confirm("Kya aap is payment edit request ko Reject karna chahte hain?")) return;
+      await updateDoc(doc(db, "appointments", apptId), {
+        paymentEditRequest: null
+      });
+      alert("Request rejected.");
+      window.loadDocPaymentEditRequests();
     };
 
     window.setNowServing = async function(apptId, tokenCode, patientName) {
