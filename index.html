@@ -2249,10 +2249,9 @@ const address = document.getElementById("recPatientAddress").value.trim();
       loadReceptionBookings();
     };
 
-        window.openRecPaymentModal = function(apptId, patientName, tokenCode, defaultFee, defaultMed) {
+            window.openRecPaymentModal = function(apptId, patientName, tokenCode, defaultFee, defaultMed) {
       document.getElementById("medPayModal")?.remove();
-            const docUpi = String(currentUserData?.clinicUpiId || recDocData?.clinicUpiId || recDocData?.upiId || "").trim();
-
+      const docUpi = String(currentUserData?.clinicUpiId || recDocData?.clinicUpiId || recDocData?.upiId || "").trim();
       const docName = (recDocData && recDocData.name) ? recDocData.name : "Clinic";
 
       const modal = document.createElement("div");
@@ -2260,7 +2259,7 @@ const address = document.getElementById("recPatientAddress").value.trim();
       modal.style.cssText =
         "position:fixed; inset:0; background:rgba(15,23,42,0.65); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;";
       modal.innerHTML = `
-        <div class="card" style="width:100%; max-width:380px;">
+        <div class="card" style="width:100%; max-width:380px; max-height:92vh; overflow-y:auto;">
           <div class="section-title">💰 Collect Clinic Payment</div>
           <p style="font-size:12px; color:#475569; margin:0 0 8px;">
             Patient: <b>${patientName}</b> (#${tokenCode})
@@ -2274,17 +2273,41 @@ const address = document.getElementById("recPatientAddress").value.trim();
             <span id="payTotalDisp">₹${defaultFee + defaultMed}</span>
           </div>
           <label>Payment Mode</label>
-          <div style="display:flex; gap:8px; margin-bottom:10px;">
-            <button type="button" id="payModeCashBtn" class="btn-success" style="flex:1; padding:8px; font-size:12px;">💵 Cash</button>
-            <button type="button" id="payModeUpiBtn" class="btn-primary" style="flex:1; padding:8px; font-size:12px; background:#2563eb;">📲 UPI / Dynamic QR</button>
+          <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;">
+            <button type="button" id="payModeCashBtn" class="btn-success" style="flex:1; padding:8px 6px; font-size:12px;">💵 Cash</button>
+            <button type="button" id="payModeUpiBtn" class="btn-primary" style="flex:1; padding:8px 6px; font-size:12px; background:#2563eb;">📲 UPI QR</button>
+            <button type="button" id="payModeSplitBtn" class="btn-primary" style="flex:1; padding:8px 6px; font-size:12px; background:#7c3aed;">🔀 Split</button>
           </div>
+
+          <!-- Split Payment Box -->
+          <div id="paySplitBox" style="display:none; background:#f5f3ff; border:1px dashed #7c3aed; border-radius:10px; padding:10px; margin-bottom:10px;">
+            <div style="font-size:12px; font-weight:700; color:#5b21b6; margin-bottom:6px;">Cash + UPI Split Amount</div>
+            <div style="display:flex; gap:8px;">
+              <div style="flex:1;">
+                <label style="font-size:11px;">Cash (₹)</label>
+                <input id="paySplitCashInp" type="number" min="0" value="0" style="margin:2px 0 0;" />
+              </div>
+              <div style="flex:1;">
+                <label style="font-size:11px;">UPI / Online (₹)</label>
+                <input id="paySplitUpiInp" type="number" min="0" value="${defaultFee + defaultMed}" style="margin:2px 0 0;" />
+              </div>
+            </div>
+            <div id="paySplitMsg" style="font-size:11px; color:#6d28d9; margin-top:6px; font-weight:600;"></div>
+            <div style="display:flex; gap:6px; margin-top:8px;">
+              <button type="button" id="splitShowQrBtn" class="btn-primary" style="flex:1; padding:7px; font-size:11px; background:#2563eb;">Show UPI QR</button>
+              <button type="button" id="confirmSplitPaidBtn" class="btn-success" style="flex:1; padding:7px; font-size:11px;">✓ Save Split Payment</button>
+            </div>
+          </div>
+
+          <!-- UPI QR Box -->
           <div id="payQrBox" style="display:none; text-align:center; background:#eff6ff; border:1px dashed #3b82f6; border-radius:10px; padding:10px; margin-bottom:10px;">
             <div id="payQrNote" style="font-size:11px; color:#1e40af; font-weight:700; margin-bottom:6px;"></div>
             <img id="payQrImg" src="" alt="UPI QR" style="width:180px; height:180px; border-radius:8px; background:#fff; padding:4px;" />
-            <div style="margin-top:8px;">
+            <div id="payFullUpiConfirmWrap" style="margin-top:8px;">
               <button type="button" id="confirmUpiPaidBtn" class="btn-success" style="width:100%; padding:8px; font-size:12px;">✓ Confirm UPI Received</button>
             </div>
           </div>
+
           <div class="btn-row" style="justify-content:flex-end;">
             <button type="button" id="closePayModalBtn" class="btn-edit">Close</button>
           </div>
@@ -2294,9 +2317,14 @@ const address = document.getElementById("recPatientAddress").value.trim();
       const feeInp = document.getElementById("payDocFeeInp");
       const medInp = document.getElementById("payMedAmtInp");
       const totalDisp = document.getElementById("payTotalDisp");
+      const splitBox = document.getElementById("paySplitBox");
+      const splitCashInp = document.getElementById("paySplitCashInp");
+      const splitUpiInp = document.getElementById("paySplitUpiInp");
+      const splitMsg = document.getElementById("paySplitMsg");
       const qrBox = document.getElementById("payQrBox");
       const qrImg = document.getElementById("payQrImg");
       const qrNote = document.getElementById("payQrNote");
+      const fullUpiConfirmWrap = document.getElementById("payFullUpiConfirmWrap");
 
       const getTotals = () => {
         const df = Math.max(0, Number(feeInp.value || 0));
@@ -2309,51 +2337,108 @@ const address = document.getElementById("recPatientAddress").value.trim();
         return `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiLink)}`;
       };
 
+      const updateSplitCheck = () => {
+        const { total } = getTotals();
+        const c = Math.max(0, Number(splitCashInp.value || 0));
+        const u = Math.max(0, Number(splitUpiInp.value || 0));
+        if (c + u === total && total > 0) {
+          splitMsg.style.color = "#15803d";
+          splitMsg.textContent = `✓ Match: Cash ₹${c} + UPI ₹${u} = ₹${total}`;
+        } else {
+          splitMsg.style.color = "#b91c1c";
+          splitMsg.textContent = `Dono ka jod ₹${total} hona chahiye (abhi ₹${c + u})`;
+        }
+      };
+
       const updateUI = () => {
         const { total } = getTotals();
         totalDisp.textContent = `₹${total}`;
-        if (qrBox.style.display === "block" && docUpi && total > 0) {
+        if (splitBox.style.display === "block") updateSplitCheck();
+        if (qrBox.style.display === "block" && splitBox.style.display !== "block" && docUpi && total > 0) {
           qrImg.src = buildQr(total);
           qrNote.textContent = `Scan & Pay ₹${total} to ${docName}`;
         }
       };
       feeInp.oninput = updateUI;
       medInp.oninput = updateUI;
+      splitCashInp.oninput = () => {
+        const { total } = getTotals();
+        const c = Math.max(0, Number(splitCashInp.value || 0));
+        if (c <= total) splitUpiInp.value = total - c;
+        updateSplitCheck();
+      };
+      splitUpiInp.oninput = updateSplitCheck;
 
-      const savePayment = async (mode) => {
+      const savePayment = async (mode, cashAmt = 0, upiAmt = 0) => {
         const { df, ma, total } = getTotals();
-        await updateDoc(doc(db, "appointments", apptId), {
+        const payload = {
           doctorFeeAmount: df,
           medicineAmount: ma,
           totalPaid: total,
           paymentMode: mode,
+          cashAmount: mode === "Cash" ? total : (mode === "Split" ? cashAmt : 0),
+          upiAmount: mode === "UPI" ? total : (mode === "Split" ? upiAmt : 0),
           paymentStatus: "Paid",
-          paidAt: new Date().toISOString()
-        });
+          paidAt: new Date().toISOString(),
+          paymentEditRequest: null
+        };
+        await updateDoc(doc(db, "appointments", apptId), payload);
         modal.remove();
         await window.loadReceptionBookings();
       };
 
       document.getElementById("payModeCashBtn").onclick = () => savePayment("Cash");
+
       document.getElementById("payModeUpiBtn").onclick = () => {
         if (!docUpi) {
           alert("Doctor ki UPI ID profile mein set nahi hai. Pehle Doctor Dashboard -> Profile Edit mein UPI ID save karein.");
           return;
         }
         const { total } = getTotals();
-        if (total <= 0) {
-          alert("Total amount 0 se zyada hona chahiye.");
-          return;
-        }
+        if (total <= 0) return alert("Total amount 0 se zyada hona chahiye.");
+        splitBox.style.display = "none";
+        fullUpiConfirmWrap.style.display = "block";
         qrImg.src = buildQr(total);
         qrNote.textContent = `Scan & Pay ₹${total} to ${docName}`;
         qrBox.style.display = "block";
       };
+
+      document.getElementById("payModeSplitBtn").onclick = () => {
+        const { total } = getTotals();
+        if (total <= 0) return alert("Total amount 0 se zyada hona chahiye.");
+        qrBox.style.display = "none";
+        splitBox.style.display = "block";
+        splitCashInp.value = Math.floor(total / 2);
+        splitUpiInp.value = total - Math.floor(total / 2);
+        updateSplitCheck();
+      };
+
+      document.getElementById("splitShowQrBtn").onclick = () => {
+        if (!docUpi) return alert("Doctor ki UPI ID profile mein set nahi hai.");
+        const u = Math.max(0, Number(splitUpiInp.value || 0));
+        if (u <= 0) return alert("UPI amount 0 se zyada daalein.");
+        fullUpiConfirmWrap.style.display = "none";
+        qrImg.src = buildQr(u);
+        qrNote.textContent = `Scan & Pay UPI Part: ₹${u} to ${docName}`;
+        qrBox.style.display = "block";
+      };
+
+      document.getElementById("confirmSplitPaidBtn").onclick = () => {
+        const { total } = getTotals();
+        const c = Math.max(0, Number(splitCashInp.value || 0));
+        const u = Math.max(0, Number(splitUpiInp.value || 0));
+        if (c + u !== total) {
+          alert(`Cash (₹${c}) + UPI (₹${u}) ka jod Total (₹${total}) ke barabar hona chahiye.`);
+          return;
+        }
+        savePayment("Split", c, u);
+      };
+
       document.getElementById("confirmUpiPaidBtn").onclick = () => savePayment("UPI");
       document.getElementById("closePayModalBtn").onclick = () => modal.remove();
     };
 
-       window.loadReceptionBookings = async function() {
+    window.loadReceptionBookings = async function() {
       const box = document.getElementById("recBookingsList");
       const dateStr = document.getElementById("recBookingDate").value;
       if (!box || !recDocData) return;
@@ -2389,7 +2474,6 @@ const address = document.getElementById("recPatientAddress").value.trim();
         return toMins(a.timeSlot || a.time) - toMins(b.timeSlot || b.time);
       });
 
-      // Cache for Print Slip
       window._recBookingsCache = rows;
       const liveToken = recDocData.nowServingDate === todayStr() ? (recDocData.nowServingToken || "") : "";
 
@@ -2401,6 +2485,11 @@ const address = document.getElementById("recPatientAddress").value.trim();
         const isPaid = b.paymentStatus === "Paid";
         const isServing = liveToken && liveToken === tok && dateStr === todayStr();
         const safeName = String(b.patientName || "Patient").replace(/'/g, "\\'");
+        const payReqPending = b.paymentEditRequest && b.paymentEditRequest.status === "Pending";
+
+        const modeLabel = b.paymentMode === "Split"
+          ? `Split: Cash ₹${b.cashAmount || 0} + UPI ₹${b.upiAmount || 0}`
+          : (b.paymentMode || "Cash");
 
         return `
         <div class="card" style="font-size:13px; ${isServing ? 'border:2px solid #22c55e; background:#f0fdf4;' : ''}">
@@ -2412,8 +2501,11 @@ const address = document.getElementById("recPatientAddress").value.trim();
           <div style="margin-top:3px;">Time: <b>${b.timeSlot || b.time || ""}</b> • Token: <b>#${tok}</b> • Source: <b>${b.bookingSource === "reception" ? "Reception/Walk-in" : "Online"}</b></div>
           <div style="margin-top:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             ${isPaid
-              ? `<span class="badge" style="background:#dcfce7; color:#166534; font-size:11px; padding:4px 9px; border-radius:99px;">✓ Paid (${b.paymentMode || "Cash"}): ₹${b.totalPaid || (defFee + defMed)}</span>
-                 <button type="button" class="btn-edit" style="padding:3px 8px; font-size:11px;" onclick="window.openRecPaymentModal('${b.id}','${safeName}','${tok}',${defFee},${defMed})">Edit</button>`
+              ? `<span class="badge" style="background:#dcfce7; color:#166534; font-size:11px; padding:4px 9px; border-radius:99px;">✓ Paid (${modeLabel}): ₹${b.totalPaid || (defFee + defMed)}</span>
+                 ${payReqPending
+                   ? `<span class="badge" style="background:#fef3c7; color:#92400e; font-size:11px; padding:4px 8px; border-radius:99px;">⏳ Edit Pending Dr. Approval</span>`
+                   : `<button type="button" class="btn-edit" style="padding:3px 8px; font-size:11px;" onclick="window.openPaymentEditRequestModal('${b.id}','${safeName}','${tok}',${defFee},${defMed})">🔒 Request Edit</button>`
+                 }`
               : `<button type="button" class="btn-primary" style="width:auto; padding:4px 10px; font-size:11px; background:#0f766e;" onclick="window.openRecPaymentModal('${b.id}','${safeName}','${tok}',${defFee},${defMed})">💰 Collect Payment / QR</button>`
             }
             <button type="button" class="btn-edit" style="padding:4px 10px; font-size:11px;" onclick="window.printReceptionSlip('${b.id}')">🖨 Print Slip</button>
@@ -2428,6 +2520,63 @@ const address = document.getElementById("recPatientAddress").value.trim();
       `;
       }).join("");
     };
+    window.openPaymentEditRequestModal = function(apptId, patientName, tokenCode, curFee, curMed) {
+      document.getElementById("payEditReqModal")?.remove();
+      const modal = document.createElement("div");
+      modal.id = "payEditReqModal";
+      modal.style.cssText =
+        "position:fixed; inset:0; background:rgba(15,23,42,0.65); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;";
+      modal.innerHTML = `
+        <div class="card" style="width:100%; max-width:360px;">
+          <div class="section-title">🔒 Request Payment Edit</div>
+          <p style="font-size:12px; color:#475569; margin:0 0 8px;">
+            Patient: <b>${patientName}</b> (#${tokenCode})<br/>
+            <i>Doctor approval ke baad hi payment amount update hoga.</i>
+          </p>
+          <label>New Doctor Fee (₹)</label>
+          <input id="reqNewFee" type="number" min="0" value="${curFee}" />
+          <label>New Medicine / Lab Amount (₹)</label>
+          <input id="reqNewMed" type="number" min="0" value="${curMed}" />
+          <label>New Mode</label>
+          <select id="reqNewMode">
+            <option value="Cash">Cash</option>
+            <option value="UPI">UPI</option>
+            <option value="Split">Split (Cash + UPI)</option>
+          </select>
+          <label>Reason for Edit (Zaroori)</label>
+          <input id="reqEditReason" type="text" placeholder="e.g. Galti se galat amount enter ho gaya" />
+          <div class="btn-row" style="margin-top:10px; justify-content:flex-end;">
+            <button type="button" class="btn-edit" onclick="document.getElementById('payEditReqModal')?.remove()">Cancel</button>
+            <button type="button" id="submitPayEditReqBtn" class="btn-primary" style="width:auto; background:#d97706;">Send to Doctor</button>
+          </div>
+        </div>`;
+      document.body.appendChild(modal);
+
+      document.getElementById("submitPayEditReqBtn").onclick = async () => {
+        const nf = Math.max(0, Number(document.getElementById("reqNewFee").value || 0));
+        const nm = Math.max(0, Number(document.getElementById("reqNewMed").value || 0));
+        const nmode = document.getElementById("reqNewMode").value;
+        const reason = document.getElementById("reqEditReason").value.trim();
+        if (!reason) return alert("Edit ka reason likhna zaroori hai.");
+
+        await updateDoc(doc(db, "appointments", apptId), {
+          paymentEditRequest: {
+            status: "Pending",
+            newFee: nf,
+            newMed: nm,
+            newTotal: nf + nm,
+            newMode: nmode,
+            reason,
+            requestedBy: currentUserData?.name || "Receptionist",
+            requestedAt: new Date().toISOString()
+          }
+        });
+        modal.remove();
+        alert("Request Doctor ko bhej di gayi hai!");
+        window.loadReceptionBookings();
+      };
+    };
+
     window.setNowServing = async function(apptId, tokenCode, patientName) {
       if (!recDocData) return;
       try {
