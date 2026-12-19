@@ -2301,12 +2301,13 @@ const address = document.getElementById("recPatientAddress").value.trim();
       document.getElementById("closePayModalBtn").onclick = () => modal.remove();
     };
 
-    window.loadReceptionBookings = async function() {
+       window.loadReceptionBookings = async function() {
       const box = document.getElementById("recBookingsList");
       const dateStr = document.getElementById("recBookingDate").value;
       if (!box || !recDocData) return;
       const snap = await getDocs(query(collection(db, "appointments"), where("doctorId", "==", recDocData.id), where("date", "==", dateStr)));
       if (snap.empty) {
+        window._recBookingsCache = [];
         box.innerHTML = '<div class="card">No appointments for this date.</div>';
         return;
       }
@@ -2336,17 +2337,22 @@ const address = document.getElementById("recPatientAddress").value.trim();
         return toMins(a.timeSlot || a.time) - toMins(b.timeSlot || b.time);
       });
 
+      // Cache for Print Slip
+      window._recBookingsCache = rows;
+      const liveToken = recDocData.nowServingDate === todayStr() ? (recDocData.nowServingToken || "") : "";
+
       box.innerHTML = rows.map(b => {
         const addr = b.patientAddress || b.address || "";
         const tok = b.token || b.id.slice(-5).toUpperCase();
         const defFee = Number(b.doctorFeeAmount ?? b.fee ?? (recDocData ? recDocData.fee : 0) ?? 0);
         const defMed = Number(b.medicineAmount || 0);
         const isPaid = b.paymentStatus === "Paid";
+        const isServing = liveToken && liveToken === tok && dateStr === todayStr();
         const safeName = String(b.patientName || "Patient").replace(/'/g, "\\'");
 
         return `
-        <div class="card" style="font-size:13px;">
-          <div style="display:flex; justify-content:space-between;">
+        <div class="card" style="font-size:13px; ${isServing ? 'border:2px solid #22c55e; background:#f0fdf4;' : ''}">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
             <strong>${b.patientName} (${b.patientPhone})</strong>
             <span class="badge ${b.status === "Completed" ? "badge-approved" : "badge-pending"}">${b.status}</span>
           </div>
@@ -2358,11 +2364,112 @@ const address = document.getElementById("recPatientAddress").value.trim();
                  <button type="button" class="btn-edit" style="padding:3px 8px; font-size:11px;" onclick="window.openRecPaymentModal('${b.id}','${safeName}','${tok}',${defFee},${defMed})">Edit</button>`
               : `<button type="button" class="btn-primary" style="width:auto; padding:4px 10px; font-size:11px; background:#0f766e;" onclick="window.openRecPaymentModal('${b.id}','${safeName}','${tok}',${defFee},${defMed})">💰 Collect Payment / QR</button>`
             }
+            <button type="button" class="btn-edit" style="padding:4px 10px; font-size:11px;" onclick="window.printReceptionSlip('${b.id}')">🖨 Print Slip</button>
+            ${!isDone(b.status) && dateStr === todayStr()
+              ? (isServing
+                  ? `<span class="badge" style="background:#22c55e; color:#fff; font-size:11px; padding:4px 9px; border-radius:99px;">📢 Now Serving</span>`
+                  : `<button type="button" class="btn-primary" style="width:auto; padding:4px 10px; font-size:11px; background:#2563eb;" onclick="window.setNowServing('${b.id}','${tok}','${safeName}')">📢 Call Now</button>`)
+              : ""
+            }
           </div>
         </div>
       `;
       }).join("");
     };
+    window.setNowServing = async function(apptId, tokenCode, patientName) {
+      if (!recDocData) return;
+      try {
+        const nowDate = todayStr();
+        await updateDoc(doc(db, "users", recDocData.id), {
+          nowServingApptId: apptId,
+          nowServingToken: tokenCode,
+          nowServingName: patientName || "",
+          nowServingDate: nowDate,
+          nowServingUpdatedAt: new Date().toISOString()
+        });
+        recDocData.nowServingToken = tokenCode;
+        recDocData.nowServingDate = nowDate;
+        loadReceptionBookings();
+      } catch (err) {
+        alert("Could not update live queue: " + err.message);
+      }
+    };
+    // ==================== RECEPTIONIST PRINT / DOWNLOAD SLIP ====================
+    window.printReceptionSlip = function(apptId) {
+      const list = window._recBookingsCache || [];
+      const b = list.find(x => x.id === apptId);
+      if (!b) return alert("Appointment data not found. Please refresh the list.");
+
+      const docName = (recDocData?.name || b.doctorName || "Doctor").replace(/^dr\.?\s*/i, "");
+      const clinicName = recDocData?.clinicName || b.clinicName || "Clinic";
+      const clinicAddr = recDocData?.clinicAddress || "";
+      const followupDays = Number(recDocData?.followupDays ?? 0);
+      const token = b.token || b.id.slice(-6).toUpperCase();
+
+      const docFee = Number(b.doctorFeeAmount ?? b.fee ?? 0);
+      const medAmt = Number(b.medicineAmount ?? 0);
+      const total = Number(b.totalPaid ?? (docFee + medAmt));
+      const payStatus = b.paymentStatus || "Unpaid";
+      const payMode = b.paymentMode || "-";
+
+      const win = window.open("", "_blank", "width=420,height=640");
+      win.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="UTF-8" />
+          <title>Slip #${token}</title>
+          <style>
+            body { font-family: Arial, sans-serif; color: #0f172a; margin: 0; padding: 16px; }
+            .slip { max-width: 360px; margin: 0 auto; border: 1.5px solid #334155; border-radius: 10px; padding: 14px; }
+            .center { text-align: center; }
+            .title { font-size: 17px; font-weight: 800; margin: 0; color: #1e3a8a; }
+            .sub { font-size: 11px; color: #475569; margin: 2px 0; }
+            .token-box { background: #eff6ff; border: 1.5px dashed #1d4ed8; border-radius: 8px; padding: 6px; margin: 10px 0; text-align: center; font-size: 18px; font-weight: 800; color: #1e3a8a; }
+            hr { border: none; border-top: 1px dashed #94a3b8; margin: 10px 0; }
+            .row { display: flex; justify-content: space-between; font-size: 12px; margin: 4px 0; }
+            .row b { color: #0f172a; }
+            .total { font-size: 14px; font-weight: 800; border-top: 1px solid #cbd5e1; padding-top: 6px; margin-top: 6px; }
+            .note { background: #f0fdf4; border: 1px solid #86efac; color: #166534; font-size: 11px; padding: 6px; border-radius: 6px; margin-top: 10px; text-align: center; font-weight: 600; }
+            .actions { text-align: center; margin-top: 14px; }
+            .actions button { padding: 8px 16px; border: none; border-radius: 6px; background: #1e3a8a; color: #fff; font-weight: 700; cursor: pointer; font-size: 13px; }
+            @media print { .actions { display: none; } body { padding: 0; } .slip { border: 1px solid #000; } }
+          </style>
+        </head>
+        <body>
+          <div class="slip">
+            <div class="center">
+              <div class="title">${clinicName}</div>
+              <div class="sub"><b>Dr. ${docName}</b></div>
+              ${clinicAddr ? `<div class="sub">${clinicAddr}</div>` : ""}
+            </div>
+            <div class="token-box">TOKEN #${token}</div>
+            <div class="row"><span>Date:</span><b>${b.date || "-"}</b></div>
+            <div class="row"><span>Time Slot:</span><b>${b.timeSlot || b.time || "-"}</b></div>
+            <hr />
+            <div class="row"><span>Patient:</span><b>${b.patientName || "-"}</b></div>
+            <div class="row"><span>Phone:</span><b>${b.patientPhone || "-"}</b></div>
+            <div class="row"><span>Age / Gender:</span><b>${b.patientAge || b.age || "-"} / ${b.patientGender || b.gender || "-"}</b></div>
+            ${b.patientWeight || b.weight ? `<div class="row"><span>Weight:</span><b>${b.patientWeight || b.weight}</b></div>` : ""}
+            ${b.patientAddress || b.address ? `<div class="row"><span>Address:</span><b>${b.patientAddress || b.address}</b></div>` : ""}
+            ${b.symptoms || b.problem ? `<div class="row"><span>Problem:</span><b>${b.symptoms || b.problem}</b></div>` : ""}
+            <hr />
+            <div class="row"><span>Consultation Fee:</span><b>₹${docFee}</b></div>
+            <div class="row"><span>Medicine / Lab:</span><b>₹${medAmt}</b></div>
+            <div class="row total"><span>Total Amount:</span><span>₹${total}</span></div>
+            <div class="row"><span>Payment Status:</span><b>${payStatus} (${payMode})</b></div>
+            ${followupDays > 0 ? `<div class="note">✓ Free follow-up valid for ${followupDays} days from visit date.</div>` : ""}
+            <div class="center sub" style="margin-top:10px;">Generated by AtharvaConnect</div>
+          </div>
+          <div class="actions">
+            <button onclick="window.print()">🖨 Print / Save as PDF</button>
+          </div>
+        </body>
+        </html>
+      `);
+      win.document.close();
+    };
+
         window.loadAdminEodSummary = async function() {
       const statsDiv = document.getElementById("adminEodStats");
       const dateInp = document.getElementById("adminEodDateInp");
