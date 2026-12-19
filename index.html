@@ -1712,6 +1712,51 @@
       patientPastDateFilter = dateVal || "";
       loadPatientBookings();
     };
+    // ==================== PATIENT LIVE QUEUE HELPER ====================
+    window.getPatientQueueText = async function(bk) {
+      if (!bk || bk.status === "Cancelled" || bk.status === "Completed") return "";
+      if ((bk.date || "").trim() !== todayStr()) return "";
+
+      try {
+        const docSnap = await getDoc(doc(db, "users", bk.doctorId));
+        const docData = docSnap.exists() ? docSnap.data() : {};
+        const liveToken = docData.nowServingDate === todayStr() ? (docData.nowServingToken || "") : "";
+        const myToken = bk.token || bk.id.slice(-5).toUpperCase();
+
+        if (liveToken && liveToken === myToken) {
+          return `<div style="background:#dcfce7; border:1px solid #22c55e; color:#166534; padding:8px; border-radius:8px; margin-top:8px; font-size:12px; font-weight:700;">
+            🟢 It's your turn! Token #${myToken} is currently being called.
+          </div>`;
+        }
+
+        const snap = await getDocs(
+          query(collection(db, "appointments"), where("doctorId", "==", bk.doctorId), where("date", "==", bk.date))
+        );
+        let queue = [];
+        snap.forEach(d => {
+          const x = d.data();
+          if (x.status !== "Cancelled" && x.status !== "Completed") {
+            queue.push({ id: d.id, ...x });
+          }
+        });
+        queue.sort((a, b) => getSlotTimestamp(a.date, a.timeSlot || a.time).localeCompare(getSlotTimestamp(b.date, b.timeSlot || b.time)));
+
+        const myIdx = queue.findIndex(x => x.id === bk.id);
+        const liveIdx = liveToken ? queue.findIndex(x => (x.token || x.id.slice(-5).toUpperCase()) === liveToken) : -1;
+
+        let ahead = myIdx >= 0 ? (liveIdx >= 0 ? myIdx - liveIdx : myIdx) : 0;
+        if (ahead < 0) ahead = 0;
+
+        return `<div style="background:#eff6ff; border:1px solid #93c5fd; color:#1e3a8a; padding:8px; border-radius:8px; margin-top:8px; font-size:12px;">
+          <div><b>Now Serving:</b> ${liveToken ? `Token #${liveToken}` : "Waiting to start"}</div>
+          <div style="margin-top:2px; font-weight:700; color:${ahead === 0 ? '#15803d' : '#1d4ed8'};">
+            ${ahead === 0 ? "You are next in line!" : `Aapka number ${ahead} patient ke baad hai`}
+          </div>
+        </div>`;
+      } catch (e) {
+        return "";
+      }
+    };
 
     async function loadPatientBookings() {
       const box = document.getElementById("patientBookings");
@@ -1774,7 +1819,7 @@
           cardsHtml = "<p>No past appointments or lab reports found.</p>";
         }
       } else {
-        activeList.forEach(bk => {
+                for (const bk of activeList) {
           const token = bk.id.slice(-5).toUpperCase();
           const feeDisplay = bk.followupNote ? bk.followupNote : `₹${bk.fee || 0}`;
           let slipBanner = "";
@@ -1792,7 +1837,7 @@
               <div style="margin-top:4px; font-size:11px; color:#059669;">📸 Take a screenshot of this confirmed slip to show at the clinic.</div>
             </div>`;
           }
-
+          const liveQueueHtml = await window.getPatientQueueText(bk);
           const reportBtn = bk.reportUrl
             ? `<div style="margin-top:8px;">
                  <a href="${bk.reportUrl}" target="_blank" rel="noopener noreferrer" class="btn-success" style="display:inline-block; text-decoration:none; width:auto; padding:6px 12px; font-size:12px;">
@@ -1801,15 +1846,16 @@
                </div>`
             : "";
 
-          cardsHtml += `<div class="card">
+                    cardsHtml += `<div class="card">
             <strong>${bk.doctorName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
             <p style="margin:4px 0; font-size:12px; color:#334155;">Patient: <b>${bk.patientName}</b></p>
             <p>${bk.clinicName ? bk.clinicName + " • " : ""}Date: ${bk.date} ${bk.timeSlot ? "• Time: <b>" + bk.timeSlot + "</b>" : ""}</p>
             <p style="font-size:12px; color:#0f294a;">Clinic Fee: <b>${feeDisplay}</b> ${bk.bookingFee ? "• Booking Fee: ₹" + bk.bookingFee : ""}</p>
             ${slipBanner}
+            ${liveQueueHtml}
             ${reportBtn}
           </div>`;
-        });
+        }
       }
       box.innerHTML = tabsHtml + dateFilterHtml + cardsHtml;
     }
