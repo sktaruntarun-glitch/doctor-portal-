@@ -3051,7 +3051,6 @@ const address = document.getElementById("recPatientAddress").value.trim();
     };
 
  
-
     // ==================== REPRESENTATIVE DASHBOARD ====================
     window.loadRepresentativeDashboard = async function() {
       const s = currentUserData;
@@ -3107,19 +3106,41 @@ const address = document.getElementById("recPatientAddress").value.trim();
         listBox.innerHTML = '<div class="card">No appointments referred with your Soul Code yet.</div>';
         return;
       }
-      listBox.innerHTML = rows.map(b => `
-        <div class="card" style="font-size:13px;">
-          <div style="display:flex; justify-content:space-between;">
-            <strong>${b.patientName}</strong>
-            <span class="badge ${b.status === "Completed" ? "badge-approved" : "badge-pending"}">${b.status}</span>
-          </div>
-          <div style="color:#475569; margin-top:3px;">Date: <b>${b.date}</b> • Time: <b>${b.timeSlot || b.time || ""}</b></div>
-          <div style="margin-top:4px;">Your Net Commission: <b>₹${b.net}</b> • Payout: <b>${b.settlementStatus || "Unpaid"}</b></div>
-        </div>
-      `).join("");
+
+      // Group referred patients datewise (newest date first)
+      const grouped = {};
+      rows.forEach(b => {
+        const dt = b.date || "Unknown Date";
+        if (!grouped[dt]) grouped[dt] = [];
+        grouped[dt].push(b);
+      });
+
+      listBox.innerHTML = Object.keys(grouped)
+        .sort((a, b) => b.localeCompare(a))
+        .map(dt => {
+          const dayRows = grouped[dt];
+          const dayTotal = dayRows.reduce((sum, x) => sum + (x.status === "Completed" ? x.net : 0), 0);
+          return `
+            <div style="margin:12px 0 6px; padding:6px 10px; background:#e0f2fe; border-left:4px solid #0284c7; border-radius:6px; font-size:12px; font-weight:700; color:#0c4a6e; display:flex; justify-content:space-between;">
+              <span>📅 ${dt} (${dayRows.length} ${dayRows.length === 1 ? "Patient" : "Patients"})</span>
+              <span>Earned: ₹${dayTotal}</span>
+            </div>
+            ${dayRows.map(b => `
+              <div class="card" style="font-size:13px; margin-bottom:6px;">
+                <div style="display:flex; justify-content:space-between;">
+                  <strong>${b.patientName}</strong>
+                  <span class="badge ${b.status === "Completed" ? "badge-approved" : "badge-pending"}">${b.status}</span>
+                </div>
+                <div style="color:#475569; margin-top:3px;">Time: <b>${b.timeSlot || b.time || ""}</b></div>
+                <div style="margin-top:4px;">Your Net Commission: <b>₹${b.net}</b> • Payout: <b>${b.settlementStatus || "Unpaid"}</b></div>
+              </div>
+            `).join("")}
+          `;
+        }).join("");
     };
-        window.confirmRepPayoutReceived = async function(payoutId, soulCode) {
-      if (!confirm("Kya aapko bank/UPI mein yeh payment mil gaya hai? (Confirm karne ke baad Admin final approval karega)")) return;
+
+    window.confirmRepPayoutReceived = async function(payoutId, soulCode) {
+      if (!confirm("Have you received this payment in your bank/UPI? (After confirmation, Admin will give final approval)")) return;
       try {
         await updateDoc(doc(db, "rep_payouts", payoutId), {
           status: "Verified",
@@ -3134,12 +3155,13 @@ const address = document.getElementById("recPatientAddress").value.trim();
             });
           }
         }
-        alert("Payment receipt confirm ho gaya! Ab Admin ke final verification ke baad hi yeh Settled hoga.");
+        alert("Payment receipt confirmed! It will be marked as Settled after Admin's final verification.");
         loadRepresentativeDashboard();
       } catch (e) {
         alert("Error: " + e.message);
       }
     };
+
     // ==================== ADMIN DASHBOARD ====================
         // Secondary Auth se Admin ko logout kiye bina naye user ka Auth account banakar Password Setup Link bhejein
     async function sendOneTimePasswordLink(targetEmail, profilePayload) {
