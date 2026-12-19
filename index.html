@@ -1274,6 +1274,7 @@
             <span class="badge ${r.approved ? "badge-approved" : "badge-pending"}">${r.approved ? "Active" : "Pending Admin"}</span>
           </div>
           <div style="margin-top:4px; color:#1e3a8a;">Soul Code: <strong style="background:#eff6ff; padding:2px 6px; border-radius:4px;">${r.soulCode}</strong> • Commission: <b>${commText}</b></div>
+          <div style="margin-top:3px; color:#475569;">Address: <b>${r.repAddress || "Not Provided"}</b></div>
           <div style="margin-top:3px; color:#334155;">UPI: <b>${cleanRepUpi || "Not Provided"}</b> • Unpaid Bookings: <b>${repCompletedCount}</b> • Payable: <strong style="color:#b45309;">₹${repUnpaid}</strong></div>
           <div class="btn-row">
             ${repUpiLink ? `<a href="${repUpiLink}" class="btn-wa">1-Click Pay Rep ₹${repUnpaid}</a>` : ""}
@@ -1328,9 +1329,17 @@
       loadDoctorRepresentatives();
     };
 
-    window.sendRepPayoutUtr = async function(soulCode, repName, amount) {
+        window.sendRepPayoutUtr = async function(soulCode, repName, amount) {
       const utr = (document.getElementById(`repUtrInput_${soulCode}`)?.value || "").trim();
       if (utr.length < 6) return alert("Please enter a valid UPI UTR / Transaction ID.");
+
+      const existingSnap = await getDocs(
+        query(collection(db, "rep_payouts"), where("soulCode", "==", soulCode), where("status", "==", "PendingRepConfirm"))
+      );
+      if (!existingSnap.empty) {
+        return alert(`A payout confirmation is already pending for ${repName}. Please wait until they confirm receipt.`);
+      }
+
       await addDoc(collection(db, "rep_payouts"), {
         doctorId: currentDoctorId,
         doctorName: currentUserData?.name || "Doctor",
@@ -1341,6 +1350,7 @@
       alert(`UTR (${utr}) submitted! ${repName} will confirm receipt on their dashboard.`);
       document.getElementById(`repPayBox_${soulCode}`)?.classList.add("hidden");
     };
+
 
     window.deleteRepresentative = async function(repId, viewRole) {
       if (!confirm("Remove this representative?")) return;
