@@ -2408,7 +2408,7 @@ const address = document.getElementById("recPatientAddress").value.trim();
 
       const docFee = Number(b.doctorFeeAmount ?? b.fee ?? 0);
       const medAmt = Number(b.medicineAmount ?? 0);
-      const total = Number(b.totalPaid ?? (docFee + medAmt));
+      const total = (Number(b.totalPaid) > 0) ? Number(b.totalPaid) : (docFee + medAmt);
       const payStatus = b.paymentStatus || "Unpaid";
       const payMode = b.paymentMode || "-";
 
