@@ -1514,9 +1514,9 @@
               ${(() => {
   const customList = Array.isArray(info.customFields) && info.customFields.length
     ? info.customFields
-    : Array.isArray(info.bookingFields) && info.bookingFields.length
-      ? info.bookingFields
-      : ["BP", "Sugar", "Thyroid", "Heart", "Asthma"];
+         : Array.isArray(info.customBookingFields) && info.customBookingFields.length
+        ? info.customBookingFields
+        : (Array.isArray(info.bookingFields) && info.bookingFields.length ? info.bookingFields : []);
   return `
     <div style="font-size:11px; font-weight:600; color:#334155; margin-bottom:4px;">Clinic / Lab / Scan Specific Details (Optional):</div>
     <div id="patCondWrap_${info.id}" class="check-pills">
@@ -3779,8 +3779,8 @@ const address = document.getElementById("recPatientAddress").value.trim();
         };
       }
 
-      function renderDynamicFieldsOnBookingForms() {
-        // Receptionist Slot
+            function renderDynamicFieldsOnBookingForms() {
+        // 1. Receptionist Slot
         const recSlot = document.getElementById("recDynamicFieldsSlot");
         if (recSlot && recDocData) {
           const fields = doctorCustomFieldsCache[recDocData.id] || recDocData.customBookingFields || [];
@@ -3789,15 +3789,43 @@ const address = document.getElementById("recPatientAddress").value.trim();
             recSlot.dataset.sig = sig;
             recSlot.innerHTML = `<div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:10px; margin:8px 0;">
               <div style="font-size:12px; font-weight:700; color:#0369a1; margin-bottom:6px;">Clinic / Lab / Scan Specific Details</div>
-             <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:6px;">
-  ${fields.map(f => `
-    <label style="display:inline-flex; align-items:center; gap:5px; font-size:13px; cursor:pointer; background:#fff; padding:4px 8px; border:1px solid #cbd5e1; border-radius:6px;">
-      <input type="checkbox" class="med-dyn-field-checkbox" value="${f}" />
-      <span>${f}</span>
-    </label>
-  `).join("")}
-</div>
+              <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:6px;">
+                ${fields.map(f => `
+                  <label style="display:inline-flex; align-items:center; gap:5px; font-size:13px; cursor:pointer; background:#fff; padding:4px 8px; border:1px solid #cbd5e1; border-radius:6px;">
+                    <input type="checkbox" class="med-dyn-field-checkbox" value="${f}" />
+                    <span>${f}</span>
+                  </label>
+                `).join("")}
+              </div>
+            </div>`;
+          }
+        }
 
+        // 2. Patient Booking Form Slot (Same Doctor's Fields)
+        const patSlot = document.getElementById("patDynamicFieldsSlot")
+          || document.getElementById("patientDynamicFieldsSlot")
+          || document.querySelector("#bookingSection .med-dyn-fields-wrap, #patientDashboard [id*='DynamicFields']");
+
+        const activeDocId = window.selectedDoctorId
+          || window.currentBookingDocId
+          || (typeof selectedDoctor !== "undefined" && selectedDoctor?.id)
+          || "";
+
+        if (patSlot && activeDocId) {
+          const pFields = doctorCustomFieldsCache[activeDocId] || [];
+          const pSig = activeDocId + "|" + pFields.join("|");
+          if (pFields.length && patSlot.dataset.sig !== pSig) {
+            patSlot.dataset.sig = pSig;
+            patSlot.innerHTML = `<div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:10px; margin:8px 0;">
+              <div style="font-size:12px; font-weight:700; color:#0369a1; margin-bottom:6px;">Clinic / Lab / Scan Specific Details (Optional)</div>
+              <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:6px;">
+                ${pFields.map(f => `
+                  <label style="display:inline-flex; align-items:center; gap:5px; font-size:13px; cursor:pointer; background:#fff; padding:4px 8px; border:1px solid #cbd5e1; border-radius:6px;">
+                    <input type="checkbox" class="med-dyn-field-checkbox" value="${f}" />
+                    <span>${f}</span>
+                  </label>
+                `).join("")}
+              </div>
             </div>`;
           }
         }
