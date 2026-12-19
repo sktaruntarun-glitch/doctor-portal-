@@ -1715,9 +1715,15 @@
 
     async function loadPatientBookings() {
       const box = document.getElementById("patientBookings");
-      const snap = await getDocs(query(collection(db, "appointments"), where("patientId", "==", currentUserData.uid)));
-      let allList = [];
-      snap.forEach(b => allList.push({ id: b.id, ...b.data() }));
+            const snapById = await getDocs(query(collection(db, "appointments"), where("patientId", "==", currentUserData.uid)));
+      let snapByPhone = { forEach: () => {} };
+      if (currentUserData.phone) {
+        snapByPhone = await getDocs(query(collection(db, "appointments"), where("patientPhone", "==", String(currentUserData.phone).trim())));
+      }
+      const uniqueMap = new Map();
+      snapById.forEach(b => uniqueMap.set(b.id, { id: b.id, ...b.data() }));
+      snapByPhone.forEach(b => uniqueMap.set(b.id, { id: b.id, ...b.data() }));
+      let allList = Array.from(uniqueMap.values());
       allList.sort((a, b) => getSlotTimestamp(b.date, b.timeSlot).localeCompare(getSlotTimestamp(a.date, a.timeSlot)));
 
       const today = todayStr();
