@@ -2127,6 +2127,8 @@
           box.innerHTML += `<div class="card">
             <strong>Patient: ${bk.patientName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
             ${bk.patientPhone ? `<p style="font-size:12px; margin:3px 0;">📞 ${bk.patientPhone} ${bk.patientAddress ? "• 📍 " + bk.patientAddress : ""}</p>` : ""}
+            ${bk.labReportUrl ? `<p style="margin:6px 0;"><a href="${bk.labReportUrl}" target="_blank" style="display:inline-block; padding:6px 12px; background:#16a34a; color:#fff; border-radius:6px; text-decoration:none; font-size:12px; font-weight:600;">👁 View Report</a></p>` : ""}
+
             <p>Date: ${bk.date} ${bk.timeSlot || bk.time ? "• Time: <b>" + (bk.timeSlot || bk.time) + "</b>" : ""}</p>
             ${healthHtml}
             <p style="font-size:12px; color:#15803d;">Clinic Fee: <b>${feeDisplay}</b></p>
@@ -2734,6 +2736,8 @@ const address = document.getElementById("recPatientAddress").value.trim();
             <strong>${b.patientName} (${b.patientPhone})</strong>
             <span class="badge ${b.status === "Completed" ? "badge-approved" : "badge-pending"}">${b.status}</span>
           </div>
+          ${b.labReportUrl ? `<p style="margin:6px 0;"><a href="${b.labReportUrl}" target="_blank" style="display:inline-block; padding:6px 12px; background:#16a34a; color:#fff; border-radius:6px; text-decoration:none; font-size:12px; font-weight:600;">👁 View Report</a></p>` : ""}
+
           ${addr ? `<div style="margin-top:3px; color:#475569;">📍 ${addr}</div>` : ""}
           <div style="margin-top:3px;">Time: <b>${b.timeSlot || b.time || ""}</b> • Token: <b>#${tok}</b> • Source: <b>${b.bookingSource === "reception" ? "Reception/Walk-in" : "Online"}</b></div>
           <div style="margin-top:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -3378,6 +3382,7 @@ const address = document.getElementById("recPatientAddress").value.trim();
               </div>
               <div style="color:#475569; margin-top:3px;">Time: <b>${b.timeSlot || b.time || ""}</b></div>
               <div style="margin-top:4px;">Your Net Commission: <b>₹${b.net}</b> • Payout: <b>${b.settlementStatus || "Unpaid"}</b></div>
+              ${b.labReportUrl ? `<p style="margin:6px 0;"><a href="${b.labReportUrl}" target="_blank" style="display:inline-block; padding:6px 12px; background:#16a34a; color:#fff; border-radius:6px; text-decoration:none; font-size:12px; font-weight:600;">👁 View Report</a></p>` : ""}
             </div>
           `).join("")}
         `;
@@ -3893,6 +3898,8 @@ const address = document.getElementById("recPatientAddress").value.trim();
           bBox.innerHTML += `<div class="card">
             <strong>${bk.patientName}</strong> → ${bk.doctorName} ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
             <p>Date: ${bk.date} ${sl ? "(" + sl + ")" : ""}</p>
+            ${bk.labReportUrl ? `<p style="margin:6px 0;"><a href="${bk.labReportUrl}" target="_blank" style="display:inline-block; padding:6px 12px; background:#16a34a; color:#fff; border-radius:6px; text-decoration:none; font-size:12px; font-weight:600;">👁 View Report</a></p>` : ""}
+
             <p style="font-size:12px; color:#0f294a;">Booking Fee: <b>₹${bk.bookingFee || 0}</b> ${bk.utrNumber ? "(UTR: <b>" + bk.utrNumber + "</b>)" : ""} • Clinic Fee: <b>${feeDisplay}</b></p>
             ${bk.soulCode ? `<p style="font-size:11px; color:#854d0e; background:#fefce8; padding:4px 7px; border-radius:5px; margin-top:4px;">Soul Code: <b>${bk.soulCode}</b> (${bk.repName}) • Rep Net: <b>₹${bk.repNetPayable || 0}</b> • Platform Fee: <b>₹${(bk.adminFromDoc || 0) + (bk.adminFromRep || 0)}</b></p>` : ""}
             <div class="btn-row">
