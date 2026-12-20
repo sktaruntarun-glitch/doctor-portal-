@@ -989,8 +989,24 @@
       }
 
       localStorage.removeItem("mc_staff_session");
-      const snap = await getDoc(doc(db, "users", user.uid));
-      if (!snap.exists()) { await signOut(auth); return; }
+            const snap = await getDoc(doc(db, "users", user.uid));
+      if (!snap.exists()) {
+        // Check if logged-in user is a Clinic Staff
+        const staffQ = await getDocs(
+          query(collection(db, "staff"), where("email", "==", user.email.toLowerCase()))
+        );
+        if (!staffQ.empty) {
+          const sDoc = staffQ.docs[0];
+          const sData = sDoc.data();
+          currentUserData = { id: sDoc.id, uid: user.uid, role: "staff", ...sData };
+          showDashboardShell(sData.name, "CLINIC STAFF", "staffDashboard");
+          if (window.loadStaffDashboard) window.loadStaffDashboard();
+          return;
+        }
+        await signOut(auth);
+        return;
+      }
+
       const d = snap.data();
       if (user.email.toLowerCase() === "sktarun.tarun@gmail.com") d.role = "admin";
       currentUserData = { uid: user.uid, ...d };
