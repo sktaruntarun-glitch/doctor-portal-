@@ -1000,7 +1000,7 @@
       document.getElementById("userTopActions").classList.remove("hidden");
       document.getElementById("welcomeName").innerText = name;
       document.getElementById("welcomeRole").innerText = roleLabel;
-      ["patientDashboard", "doctorDashboard", "representativeDashboard", "receptionistDashboard", "adminDashboard"]
+      ["patientDashboard", "doctorDashboard", "representativeDashboard", "receptionistDashboard", "adminDashboard", "staffDashboard"]
         .forEach(id => document.getElementById(id).classList.toggle("hidden", id !== activePanelId));
     }
 
