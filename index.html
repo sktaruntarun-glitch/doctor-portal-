@@ -468,6 +468,7 @@
       <input id="staffName" type="text" placeholder="Staff Name" />
       <input id="staffPhone" type="tel" placeholder="Staff Phone (10 digits)" maxlength="10" />
       <input id="staffEmail" type="email" placeholder="Staff Email" />
+      <input id="staffPassword" type="password" placeholder="Staff Login Password (min 6 chars)" />
       <button type="button" class="btn-primary" onclick="addDoctorStaff()">Add &amp; Activate Staff</button>
     </div>
     <div id="doctorStaffList" style="margin-top:10px;"></div>
@@ -2061,14 +2062,14 @@
       box.innerHTML = html;
             if (window.loadDocPaymentEditRequests) window.loadDocPaymentEditRequests();
     };
-    // ==================== CLINIC STAFF (DOCTOR APPROVAL ONLY • MAX 1) ====================
-    window.addDoctorStaff = async function() {
+       window.addDoctorStaff = async function() {
       const name = document.getElementById("staffName").value.trim();
       const phone = document.getElementById("staffPhone").value.replace(/\D/g, "").slice(-10);
       const email = document.getElementById("staffEmail").value.trim().toLowerCase();
+      const password = (document.getElementById("staffPassword")?.value || "").trim();
 
-      if (!name || phone.length !== 10 || !email) {
-        return alert("Please enter Staff Name, 10-digit Phone, and Email.");
+      if (!name || phone.length !== 10 || !email || password.length < 6) {
+        return alert("Please enter Staff Name, 10-digit Phone, Email, and Password (min 6 characters).");
       }
 
       // Check strict 1-staff limit
@@ -2077,23 +2078,43 @@
         return alert("You already have 1 Clinic Staff. Please remove the existing staff first.");
       }
 
-      const staffCode = "STF" + Math.random().toString(36).substring(2, 7).toUpperCase();
-      await addDoc(collection(db, "staff"), {
-        doctorId: currentDoctorId,
-        doctorName: currentUserData?.name || "",
-        clinicName: currentUserData?.clinicName || "",
-        name,
-        phone,
-        email,
-        staffCode,
-        approved: true, // Direct doctor approval (No Admin approval needed)
-        createdAt: new Date().toISOString()
-      });
+      try {
+        // Create Auth account in background without logging out the Doctor
+        const secApp = initializeApp(firebaseConfig, "StaffCreator_" + Date.now());
+        const secAuth = getAuth(secApp);
+        const userCred = await createUserWithEmailAndPassword(secAuth, email, password);
+        const staffUid = userCred.user.uid;
+        await signOut(secAuth);
 
-      ["staffName", "staffPhone", "staffEmail"].forEach(id => (document.getElementById(id).value = ""));
-      alert(`Clinic Staff added & activated! Code: ${staffCode}`);
-      loadDoctorStaff();
+        const staffCode = "STF" + Math.random().toString(36).substring(2, 7).toUpperCase();
+        await addDoc(collection(db, "staff"), {
+          uid: staffUid,
+          doctorId: currentDoctorId,
+          doctorName: currentUserData?.name || "",
+          clinicName: currentUserData?.clinicName || "",
+          name,
+          phone,
+          email,
+          staffCode,
+          approved: true,
+          createdAt: new Date().toISOString()
+        });
+
+        ["staffName", "staffPhone", "staffEmail", "staffPassword"].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.value = "";
+        });
+        alert(`Clinic Staff added & login activated!\nCode: ${staffCode}\nEmail: ${email}`);
+        loadDoctorStaff();
+      } catch (err) {
+        if (err.code === "auth/email-already-in-use") {
+          alert("This email is already registered in login system. Please use another email or use Forgot Password.");
+        } else {
+          alert("Error creating staff account: " + err.message);
+        }
+      }
     };
+
 
     window.loadDoctorStaff = async function() {
       const box = document.getElementById("doctorStaffList");
