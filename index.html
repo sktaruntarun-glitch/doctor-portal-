@@ -517,6 +517,49 @@
         <div class="section-title">Appointments for Selected Date</div>
         <div id="recBookingsList"></div>
       </div>
+      <!-- ==================== CLINIC STAFF DASHBOARD ==================== -->
+<div id="staffDashboard" class="hidden">
+  <!-- Staff Clinic Info Card -->
+  <div id="staffClinicCard" class="card" style="background:linear-gradient(135deg,#eff6ff,#f8fafc); border:1px solid #bfdbfe; margin-bottom:12px;">
+    <div style="font-size:14px; font-weight:700; color:#1e3a8a;">Loading Clinic Details...</div>
+  </div>
+
+  <!-- Date & Search Filter Card -->
+  <div class="card" style="margin-bottom:12px;">
+    <div class="section-title" style="margin-bottom:8px;">📅 Date-wise Lab Report Manager</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
+      <div style="flex:1; min-width:140px;">
+        <label style="font-size:11px; color:#475569; font-weight:600;">Select Date</label>
+        <input id="staffDateFilter" type="date" onchange="window.loadStaffDashboard()" style="margin:4px 0 0;" />
+      </div>
+      <div style="flex:1.4; min-width:170px;">
+        <label style="font-size:11px; color:#475569; font-weight:600;">Search Patient / Token / Mobile</label>
+        <input id="staffSearchInp" type="text" placeholder="Search name, phone, token..." oninput="window.filterStaffAppointments()" style="margin:4px 0 0;" />
+      </div>
+      <button type="button" class="btn-primary" onclick="window.loadStaffDashboard()" style="padding:10px 14px; font-size:12px;">🔄 Refresh</button>
+    </div>
+
+    <!-- Quick Stats -->
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px; text-align:center;">
+      <div style="background:#f1f5f9; border-radius:8px; padding:8px;">
+        <div id="staffStatTotal" style="font-size:18px; font-weight:800; color:#0f172a;">0</div>
+        <div style="font-size:10px; color:#475569; font-weight:600;">Total Patients</div>
+      </div>
+      <div style="background:#dcfce7; border-radius:8px; padding:8px;">
+        <div id="staffStatDone" style="font-size:18px; font-weight:800; color:#15803d;">0</div>
+        <div style="font-size:10px; color:#166534; font-weight:600;">Report Added</div>
+      </div>
+      <div style="background:#fef3c7; border-radius:8px; padding:8px;">
+        <div id="staffStatPending" style="font-size:18px; font-weight:800; color:#b45309;">0</div>
+        <div style="font-size:10px; color:#92400e; font-weight:600;">Pending</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Appointments List -->
+  <div id="staffAppointmentsList"></div>
+</div>
+
       <!-- E. ADMIN DASHBOARD -->
       <div id="adminDashboard" class="hidden">
         <div id="adminRevenueBox" class="card"></div>
@@ -1065,6 +1108,148 @@
         loadAdminData();
       }
     });
+    // ==================== CLINIC STAFF DASHBOARD LOGIC ====================
+    let staffApptsCache = [];
+
+    window.loadStaffDashboard = async function() {
+      const s = currentUserData;
+      if (!s || !s.doctorId) return;
+
+      const card = document.getElementById("staffClinicCard");
+      const listBox = document.getElementById("staffAppointmentsList");
+      const dateInp = document.getElementById("staffDateFilter");
+
+      if (dateInp && !dateInp.value) {
+        dateInp.value = todayStr();
+      }
+      const selectedDate = dateInp ? dateInp.value : todayStr();
+
+      if (card) {
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <div>
+              <div style="font-size:15px; font-weight:800; color:#1e3a8a;">${s.clinicName || "Clinic"}</div>
+              <div style="font-size:12px; color:#475569;">Doctor: <b>${s.doctorName || "Doctor"}</b> • Staff Code: <b>${s.staffCode || "-"}</b></div>
+            </div>
+            <span class="badge badge-approved">Clinic Staff</span>
+          </div>
+        `;
+      }
+
+      if (listBox) {
+        listBox.innerHTML = '<div class="card" style="text-align:center; color:#64748b; font-size:13px;">Loading appointments...</div>';
+      }
+
+      try {
+        const snap = await getDocs(
+          query(
+            collection(db, "appointments"),
+            where("doctorId", "==", s.doctorId),
+            where("date", "==", selectedDate)
+          )
+        );
+
+        const rows = [];
+        snap.forEach(d => {
+          const data = d.data();
+          if (data.status !== "Cancelled") {
+            rows.push({ id: d.id, ...data });
+          }
+        });
+
+        // Sort chronologically by 15-min slot
+        rows.sort((a, b) => getSlotTimestamp(a.date, a.timeSlot || a.time).localeCompare(getSlotTimestamp(b.date, b.timeSlot || b.time)));
+        staffApptsCache = rows;
+
+        window.filterStaffAppointments();
+      } catch (err) {
+        if (listBox) {
+          listBox.innerHTML = `<div class="card" style="color:#dc2626; font-size:12px;">Error loading appointments: ${err.message}</div>`;
+        }
+      }
+    };
+
+    window.filterStaffAppointments = function() {
+      const listBox = document.getElementById("staffAppointmentsList");
+      if (!listBox) return;
+
+      const q = (document.getElementById("staffSearchInp")?.value || "").trim().toLowerCase();
+      const filtered = staffApptsCache.filter(a => {
+        if (!q) return true;
+        return (
+          (a.patientName || "").toLowerCase().includes(q) ||
+          (a.patientPhone || "").toLowerCase().includes(q) ||
+          (a.token || "").toLowerCase().includes(q)
+        );
+      });
+
+      const total = staffApptsCache.length;
+      const done = staffApptsCache.filter(a => (a.labReportUrl || a.reportUrl || "").trim() !== "").length;
+      const pending = total - done;
+
+      const elTotal = document.getElementById("staffStatTotal");
+      const elDone = document.getElementById("staffStatDone");
+      const elPending = document.getElementById("staffStatPending");
+      if (elTotal) elTotal.innerText = total;
+      if (elDone) elDone.innerText = done;
+      if (elPending) elPending.innerText = pending;
+
+      if (filtered.length === 0) {
+        listBox.innerHTML = `<div class="card" style="text-align:center; color:#64748b; font-size:13px;">Is date par koi appointment nahi mila.</div>`;
+        return;
+      }
+
+      listBox.innerHTML = filtered.map(a => {
+        const repUrl = (a.labReportUrl || a.reportUrl || "").trim();
+        const hasRep = repUrl !== "";
+        const ageSex = [a.patientAge || a.age, a.patientGender || a.gender].filter(Boolean).join(" / ") || "-";
+        return `
+          <div class="card" style="margin-bottom:10px; border-left:4px solid ${hasRep ? "#16a34a" : "#f59e0b"};">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div>
+                <div style="font-size:14px; font-weight:700; color:#0f172a;">
+                  ${a.patientName || "Patient"} <span style="font-size:11px; color:#2563eb;">#${a.token || ""}</span>
+                </div>
+                <div style="font-size:12px; color:#475569; margin-top:2px;">
+                  📞 ${a.patientPhone || "-"} • Age/Sex: ${ageSex}
+                </div>
+                <div style="font-size:12px; color:#334155; margin-top:2px;">
+                  ⏰ <b>${a.timeSlot || a.time || "-"}</b> • Problem: ${a.symptoms || a.problem || "General"}
+                </div>
+              </div>
+              <span class="badge ${hasRep ? "badge-approved" : "badge-pending"}">${hasRep ? "Report Ready" : "Pending"}</span>
+            </div>
+
+            <div style="margin-top:10px; padding-top:8px; border-top:1px dashed #cbd5e1;">
+              <label style="font-size:11px; font-weight:600; color:#475569;">Google Drive Lab Report Link</label>
+              <div style="display:flex; gap:6px; margin-top:4px; flex-wrap:wrap;">
+                <input id="repInp_${a.id}" type="url" value="${repUrl}" placeholder="Paste Google Drive link here..." style="flex:1; min-width:180px; margin:0; padding:8px; font-size:12px;" />
+                <button type="button" class="btn-primary" onclick="window.saveStaffLabReport('${a.id}')" style="padding:8px 12px; font-size:12px;">💾 Save</button>
+                ${hasRep ? `<a href="${repUrl}" target="_blank" class="btn-success" style="padding:8px 12px; font-size:12px; text-decoration:none; display:inline-flex; align-items:center;">👁 View</a>` : ""}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    };
+
+    window.saveStaffLabReport = async function(apptId) {
+      const inp = document.getElementById(`repInp_${apptId}`);
+      if (!inp) return;
+      const url = inp.value.trim();
+
+      try {
+        await updateDoc(doc(db, "appointments", apptId), {
+          labReportUrl: url,
+          reportUpdatedAt: new Date().toISOString(),
+          reportUpdatedBy: currentUserData?.name || "Clinic Staff"
+        });
+        alert(url ? "Lab Report link saved successfully!" : "Lab Report link cleared.");
+        window.loadStaffDashboard();
+      } catch (err) {
+        alert("Error saving report link: " + err.message);
+      }
+    };
 
     // ==================== DOCTOR PROFILE & TABS ====================
     window.switchDoctorTab = function(tabKey) {
