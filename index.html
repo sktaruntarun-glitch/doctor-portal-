@@ -2054,14 +2054,14 @@
             </div>`;
           }
           const liveQueueHtml = await window.getPatientQueueText(bk);
-          const reportBtn = bk.reportUrl
+                    const finalReportUrl = bk.labReportUrl || bk.reportUrl || "";
+          const reportBtn = finalReportUrl
             ? `<div style="margin-top:8px;">
-                 <a href="${bk.reportUrl}" target="_blank" rel="noopener noreferrer" class="btn-success" style="display:inline-block; text-decoration:none; width:auto; padding:6px 12px; font-size:12px;">
-                   📄 View / Download Lab Report
+                 <a href="${finalReportUrl}" target="_blank" rel="noopener noreferrer" class="btn-success" style="display:inline-block; text-decoration:none; width:auto; padding:6px 12px; font-size:12px; background:#16a34a; color:#fff; border-radius:6px; font-weight:600;">
+                   👁 View / Download Lab Report
                  </a>
                </div>`
             : "";
-
                     cardsHtml += `<div class="card">
             <strong>${bk.doctorName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
             <p style="margin:4px 0; font-size:12px; color:#334155;">Patient: <b>${bk.patientName}</b></p>
