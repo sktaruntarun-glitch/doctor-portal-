@@ -1359,8 +1359,8 @@
       const repPhone = document.getElementById("repPhone").value.replace(/\D/g, "").slice(-10);
       const repEmail = document.getElementById("repEmail").value.trim().toLowerCase();
       const repUpiId = document.getElementById("repUpiId")?.value.trim() || "";
-      const repAddress = document.getElementById("repCustomAddr")?.value.trim() || "";
-      const commType = document.getElementById("repAddress").value;
+          const repAddress = document.getElementById("repAddress")?.value.trim() || "";
+      const commType = document.getElementById("repCommType").value;
       const commValue = Number(document.getElementById("repCommValue").value || 0);
 
       if (!repName || repPhone.length !== 10 || !repEmail || commValue <= 0) {
@@ -1381,7 +1381,7 @@
         approved: false, createdAt: todayStr()
       });
 
-      ["repName", "repPhone", "repEmail", "repCommValue", "repUpiId", "repCustomAddr"].forEach(id => {
+      ["repName", "repPhone", "repEmail", "repCommValue", "repUpiId", "repAddress"].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = "";
       });
