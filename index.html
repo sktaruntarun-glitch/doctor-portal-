@@ -1440,7 +1440,7 @@
         ${totalPendingPlatformFee > 0 || totalPendingRepComm > 0 ? `
           <div class="btn-row">
             ${totalPendingPlatformFee > 0 ? `<a href="${adminUpiLink}" class="btn-wa" style="background:#1d4ed8;">1-Click Pay Admin ₹${totalPendingPlatformFee}</a>` : ""}
-            <button type="button" class="btn-success" style="padding:6px 10px; font-size:12px;" onclick="document.getElementById('docSettleForm').classList.toggle('hidden')">Submit UTR for Admin Approval</button>
+            <button type="button" class="btn-success" style="padding:6px 10px; font-size:12px;" onclick="toggleDocSettleForm()">Submit UTR for Admin Approval</button>
           </div>
           <div id="docSettleForm" class="hidden" style="margin-top:8px; padding:8px; background:#fff; border:1px solid #cbd5e1; border-radius:6px;">
             <input type="text" id="docPlatformUtr" placeholder="Platform Service Fee UTR No. (₹${totalPendingPlatformFee})" style="font-size:12px;" />
@@ -1586,6 +1586,31 @@
       }
     };
 
+    window.toggleDocSettleForm = async function() {
+      const form = document.getElementById("docSettleForm");
+      if (!form) return;
+      form.classList.toggle("hidden");
+
+      if (!form.classList.contains("hidden")) {
+        const repUtrInput = document.getElementById("docRepUtr");
+        if (!repUtrInput) return;
+        try {
+          const pSnap = await getDocs(
+            query(collection(db, "rep_payouts"), where("doctorId", "==", currentDoctorId), where("status", "==", "Confirmed"))
+          );
+          const utrList = [];
+          pSnap.forEach(d => {
+            const p = d.data();
+            utrList.push(`${p.soulCode}: ₹${p.amount} (UTR: ${p.utr})`);
+          });
+          if (utrList.length > 0) {
+            repUtrInput.value = utrList.join(" | ");
+          }
+        } catch (err) {
+          console.error("Auto-fill UTR error:", err);
+        }
+      }
+    };
 
     window.deleteRepresentative = async function(repId, viewRole) {
       if (!confirm("Remove this representative?")) return;
