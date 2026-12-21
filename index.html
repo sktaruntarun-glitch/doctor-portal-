@@ -3331,7 +3331,7 @@ const address = document.getElementById("recPatientAddress").value.trim();
         const net = Number(b.repNetPayable || Number(b.repGrossComm || 0) - Number(b.adminFromRep || 0));
         if (b.status === "Completed") {
           totalEarned += net;
-          if (b.settlementStatus === "Settled") settledComm += net;
+                    if (b.settlementStatus === "Settled" || b.settlementStatus === "Paid" || b.repPayoutStatus === "Paid") settledComm += net;
           else pendingComm += net;
         }
         rows.push({ id: d.id, ...b, net });
