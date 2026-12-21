@@ -1572,7 +1572,6 @@
           if (data.repPayoutStatus !== "Paid" && data.settlementStatus !== "Paid") {
             updates.push(updateDoc(doc(db, "appointments", b.id), {
               repPayoutStatus: "Paid",
-              settlementStatus: "Paid",
               paidAt: todayStr()
             }));
           }
