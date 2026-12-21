@@ -1553,6 +1553,39 @@
       alert(`UTR (${utr}) submitted! ${repName} will confirm receipt on their dashboard.`);
       document.getElementById(`repPayBox_${soulCode}`)?.classList.add("hidden");
     };
+    window.confirmRepPayoutReceived = async function(payoutDocId, soulCode) {
+      if (!confirm("Kya aapko payment mil gaya hai? Confirm karne ke baad ye Paid mark ho jayega.")) return;
+      try {
+        // 1. rep_payouts document ko Confirmed mark karein (taaki yellow box aur button hat jaye)
+        await updateDoc(doc(db, "rep_payouts", payoutDocId), {
+          status: "Confirmed",
+          confirmedAt: todayStr()
+        });
+
+        // 2. Us rep ki Completed aur Unpaid bookings ko Paid mark karein (taaki Doctor dashboard aur Rep summary update ho)
+        const snap = await getDocs(
+          query(collection(db, "appointments"), where("soulCode", "==", soulCode), where("status", "==", "Completed"))
+        );
+        const updates = [];
+        snap.forEach(b => {
+          const data = b.data();
+          if (data.repPayoutStatus !== "Paid" && data.settlementStatus !== "Paid") {
+            updates.push(updateDoc(doc(db, "appointments", b.id), {
+              repPayoutStatus: "Paid",
+              settlementStatus: "Paid",
+              paidAt: todayStr()
+            }));
+          }
+        });
+        await Promise.all(updates);
+
+        alert("Payment Confirmed! Dashboard update ho raha hai.");
+        if (typeof loadRepresentativeDashboard === "function") loadRepresentativeDashboard();
+      } catch (err) {
+        console.error(err);
+        alert("Error confirming payment: " + err.message);
+      }
+    };
 
 
     window.deleteRepresentative = async function(repId, viewRole) {
