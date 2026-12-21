@@ -425,6 +425,7 @@
               <input type="tel" id="repPhone" placeholder="10-Digit Mobile Number *" maxlength="10" />
               <input type="email" id="repEmail" placeholder="Representative Email ID (Mandatory for Login Link) *" />
               <input type="text" id="repUpiId" placeholder="Representative UPI ID (e.g. rep@okaxis)" />
+              <input type="text" id="repAddress" placeholder="Representative Address (Area, City, Pin)" />
               <div style="display:flex; gap:6px;">
                 <select id="repCommType" style="flex:1;">
                   <option value="fixed">Fixed ₹ / Patient</option>
@@ -1359,7 +1360,7 @@
       const repEmail = document.getElementById("repEmail").value.trim().toLowerCase();
       const repUpiId = document.getElementById("repUpiId")?.value.trim() || "";
       const repAddress = document.getElementById("repCustomAddr")?.value.trim() || "";
-      const commType = document.getElementById("repCommType").value;
+      const commType = document.getElementById("repAddress").value;
       const commValue = Number(document.getElementById("repCommValue").value || 0);
 
       if (!repName || repPhone.length !== 10 || !repEmail || commValue <= 0) {
