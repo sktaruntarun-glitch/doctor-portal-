@@ -308,6 +308,34 @@
         <div id="doctorPendingAlert" class="card hidden" style="background:#fffbeb; border:1px solid #f59e0b; color:#92400e; font-size:13px; font-weight:600;">
           ⏳ Your Doctor profile is currently pending Admin verification. Patients will see your clinic once approved.
         </div>
+                <!-- Subscription Status Banner & Renew Box -->
+        <div id="docSubscriptionCard" class="card hidden" style="margin-bottom:12px; border:1px solid #cbd5e1; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div>
+              <div id="docSubTitle" style="font-size:13px; font-weight:800; color:#0f172a;">Plan Status</div>
+              <div id="docSubMeta" style="font-size:12px; color:#475569; margin-top:2px;">Loading...</div>
+            </div>
+            <button type="button" id="docSubRenewToggleBtn" class="btn-primary" style="width:auto; padding:6px 12px; font-size:12px;" onclick="document.getElementById('docSubRenewForm').classList.toggle('hidden')">
+              Renew / Upgrade
+            </button>
+          </div>
+
+          <div id="docSubRenewForm" class="hidden" style="margin-top:10px; padding-top:10px; border-top:1px dashed #cbd5e1;">
+            <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Select Plan:</label>
+            <select id="docSubPlanSelect" style="width:100%; margin-bottom:8px;">
+              <option value="basic_30">Basic (30 Days) — ₹299 (Receptionist, 0 Reps)</option>
+              <option value="basic_60">Basic (60 Days) — ₹499 (Receptionist, 0 Reps)</option>
+              <option value="growth_30">Growth (30 Days) — ₹599 (Receptionist, 2 Reps)</option>
+              <option value="growth_60">Growth (60 Days) — ₹899 (Receptionist, 2 Reps)</option>
+              <option value="pro_30">Pro (30 Days) — ₹999 (Receptionist, 10 Reps)</option>
+              <option value="pro_60">Pro (60 Days) — ₹1,599 (Receptionist, 10 Reps)</option>
+            </select>
+            <input type="text" id="docSubUtrInput" placeholder="Enter 12-Digit UPI UTR Number *" style="width:100%; margin-bottom:8px;" />
+            <button type="button" class="btn-success" style="width:100%;" onclick="window.submitDoctorSubscriptionUtr()">Submit Renewal Request</button>
+            <div id="docSubMsg" style="font-size:12px; font-weight:600; margin-top:6px;"></div>
+          </div>
+        </div>
+
 <!-- Private End-of-Day Collection Summary (Option A: Sirf Doctor ko dikhega) -->
 <details id="docPrivateEodBox" class="card" style="background:#f0fdf4; border:1px solid #86efac; margin-bottom:12px;" ontoggle="if(this.open) window.loadDoctorEodSummary()">
   <summary style="font-size:13px; font-weight:800; color:#166534; cursor:pointer; outline:none;">
@@ -961,6 +989,77 @@ subscriptionExpiry: subscriptionExpiry,
         msg.innerText = e.message;
       }
     };
+    // 1. Render Doctor Subscription Status Banner
+window.renderDoctorSubscriptionCard = function(docData) {
+  const card = document.getElementById("docSubscriptionCard");
+  if (!card || !docData) return;
+  card.classList.remove("hidden");
+
+  const today = new Date().toISOString().split("T")[0];
+  const expiry = docData.subscriptionExpiry || "";
+  const plan = (docData.activePlan || "trial").toUpperCase();
+  const status = docData.subscriptionStatus || "";
+
+  const titleEl = document.getElementById("docSubTitle");
+  const metaEl = document.getElementById("docSubMeta");
+  const renewForm = document.getElementById("docSubRenewForm");
+
+  if (status === "PendingAdmin") {
+    card.style.background = "#eff6ff";
+    card.style.borderColor = "#93c5fd";
+    titleEl.style.color = "#1e40af";
+    titleEl.innerText = "⏳ Renewal Pending Admin Approval";
+    metaEl.innerText = `Requested: ${docData.pendingPlan || plan} | UTR: ${docData.pendingUtr || "-"}`;
+    renewForm.classList.add("hidden");
+  } else if (expiry && today > expiry) {
+    card.style.background = "#fef2f2";
+    card.style.borderColor = "#f87171";
+    titleEl.style.color = "#b91c1c";
+    titleEl.innerText = `⚠️ Plan Expired (${plan})`;
+    metaEl.innerText = `Expired on ${expiry}. Please renew to continue uninterrupted service.`;
+    renewForm.classList.remove("hidden");
+  } else {
+    card.style.background = "#f0fdf4";
+    card.style.borderColor = "#86efac";
+    titleEl.style.color = "#166534";
+    titleEl.innerText = `✅ Plan Active: ${plan}`;
+    metaEl.innerText = expiry ? `Valid till ${expiry}` : "Free Trial Active";
+  }
+};
+
+// 2. Submit Renewal UTR to Firestore
+window.submitDoctorSubscriptionUtr = async function() {
+  const utr = document.getElementById("docSubUtrInput").value.trim();
+  const planVal = document.getElementById("docSubPlanSelect").value;
+  const msgEl = document.getElementById("docSubMsg");
+
+  if (!utr || utr.length < 6) {
+    msgEl.style.color = "#dc2626";
+    return (msgEl.innerText = "Please enter a valid UPI UTR number.");
+  }
+
+  try {
+    await updateDoc(doc(db, "users", window.currentDoctorId), {
+      subscriptionStatus: "PendingAdmin",
+      pendingPlan: planVal,
+      pendingUtr: utr,
+      pendingSubmittedAt: new Date().toISOString()
+    });
+    msgEl.style.color = "#15803d";
+    msgEl.innerText = "✅ Renewal request submitted! Admin will verify and extend your plan.";
+    document.getElementById("docSubUtrInput").value = "";
+    if (window.currentUserData) {
+      window.currentUserData.subscriptionStatus = "PendingAdmin";
+      window.currentUserData.pendingPlan = planVal;
+      window.currentUserData.pendingUtr = utr;
+      window.renderDoctorSubscriptionCard(window.currentUserData);
+    }
+  } catch (err) {
+    msgEl.style.color = "#dc2626";
+    msgEl.innerText = "Error submitting request: " + err.message;
+  }
+};
+
         window.forgotPassword = async function() {
       const email = (document.getElementById("emailInput")?.value || "").trim().toLowerCase();
       const msg = document.getElementById("messageBox");
@@ -1072,6 +1171,8 @@ subscriptionExpiry: subscriptionExpiry,
         showDashboardShell(d.name, "DOCTOR", "doctorDashboard");
         document.getElementById("doctorPendingAlert").classList.toggle("hidden", !!d.approved);
         document.getElementById("doctorProfileCard").innerHTML = renderDoctorCardHeader(d);
+window.currentUserData = d;
+window.renderDoctorSubscriptionCard(d);
 
         const soulSec = document.getElementById("doctorSoulSection");
         if (d.soulApproved) {
