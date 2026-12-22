@@ -3742,6 +3742,18 @@ const address = document.getElementById("recPatientAddress").value.trim();
                 <div style="font-size:12px; color:#475569;">${i.specialization || ""} • ${i.clinicName || ""} • Fee: ₹${i.fee || 0}</div>
                 <div style="font-size:11px; color:#64748b;">📞 ${i.phone || "N/A"} • 📍 ${i.clinicAddress || "No Address"}</div>
                 ${i.soulOptIn || i.soulApproved ? `<div style="font-size:11px; color:#854d0e; font-weight:600; margin-top:2px;">Soul Program: ${i.soulApproved ? `Approved (Max ${i.soulMaxLimit || 0} | Doc ${i.adminDocCutPct || 0}% / Rep ${i.adminRepCutPct || 0}%)` : `Requested (${i.soulReqLimit || 1} Reps) - Click Edit to Approve`}</div>` : ""}
+                                <div style="font-size:11px; color:#0f766e; font-weight:600; margin-top:2px;">
+                  Plan: <b>${(i.activePlan || "trial").toUpperCase()}</b> • Valid till: <b>${i.subscriptionExpiry || "N/A"}</b> • Max Reps: <b>${i.maxReps ?? 2}</b>
+                </div>
+                ${i.subscriptionStatus === "PendingAdmin" ? `
+                  <div style="margin-top:6px; padding:6px 8px; background:#eff6ff; border:1px solid #93c5fd; border-radius:6px; font-size:11px; color:#1e40af;">
+                    <div><b>⏳ Renewal Pending:</b> ${i.pendingPlan || "-"} | <b>UTR:</b> ${i.pendingUtr || "-"}</div>
+                    <div class="btn-row" style="margin-top:4px;">
+                      <button type="button" class="btn-success" style="padding:4px 8px; font-size:11px;" onclick="window.approveDoctorSubscription('${i.id}', '${i.pendingPlan || ""}', '${i.subscriptionExpiry || ""}', true)">✔ Approve Plan</button>
+                      <button type="button" class="btn-danger" style="padding:4px 8px; font-size:11px;" onclick="window.approveDoctorSubscription('${i.id}', '${i.pendingPlan || ""}', '${i.subscriptionExpiry || ""}', false)">✖ Reject</button>
+                    </div>
+                  </div>` : ""}
+
               </div>
             </div>
             <div class="btn-row">
@@ -3767,6 +3779,51 @@ const address = document.getElementById("recPatientAddress").value.trim();
     window.changeAdminDocPage = function(delta) {
       adminDocPage += delta;
       filterAdminDoctors(false);
+    };
+    window.approveDoctorSubscription = async function(docId, pendingPlan, currentExpiry, isApprove) {
+      if (!isApprove) {
+        if (!confirm("Reject this renewal UTR request?")) return;
+        await updateDoc(doc(db, "users", docId), {
+          subscriptionStatus: "Rejected",
+          pendingPlan: "",
+          pendingUtr: ""
+        });
+        alert("Renewal request rejected.");
+        loadAdminData();
+        return;
+      }
+
+      // Plan ke hisaab se days aur maxReps set karein
+      const planMap = {
+        basic_30:  { name: "basic",  days: 30, maxReps: 0 },
+        basic_60:  { name: "basic",  days: 60, maxReps: 0 },
+        growth_30: { name: "growth", days: 30, maxReps: 2 },
+        growth_60: { name: "growth", days: 60, maxReps: 2 },
+        pro_30:    { name: "pro",    days: 30, maxReps: 10 },
+        pro_60:    { name: "pro",    days: 60, maxReps: 10 }
+      };
+
+      const info = planMap[pendingPlan];
+      if (!info) return alert("Unknown plan: " + pendingPlan);
+
+      // Agar current expiry future mein hai to usi mein +30/+60 jodein, warna aaj se
+      const today = new Date().toISOString().split("T")[0];
+      const baseDate = (currentExpiry && currentExpiry > today) ? new Date(currentExpiry) : new Date();
+      baseDate.setDate(baseDate.getDate() + info.days);
+      const newExpiry = baseDate.toISOString().split("T")[0];
+
+      await updateDoc(doc(db, "users", docId), {
+        activePlan: info.name,
+        maxReps: info.maxReps,
+        hasReception: true,
+        subscriptionExpiry: newExpiry,
+        subscriptionStatus: "Active",
+        pendingPlan: "",
+        pendingUtr: ""
+      });
+
+      alert(`Plan approved! Active: ${info.name.toUpperCase()} till ${newExpiry} (Max Reps: ${info.maxReps})`);
+      loadAdminData();
     };
 
     window.toggleDocRepsPanel = async function(docId, docName) {
