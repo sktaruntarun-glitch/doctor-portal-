@@ -924,6 +924,9 @@
           if (!specialization || !clinicName || !clinicAddress || !regNumber || !fee) {
             return (msg.innerText = "Please fill in all required Doctor details.");
           }
+const trialExpiry = new Date();
+trialExpiry.setDate(trialExpiry.getDate() + 30);
+const subscriptionExpiry = trialExpiry.toISOString().split("T")[0];
 
           // Duplicate email check
           const dupSnap = await getDocs(query(collection(db, "users"), where("email", "==", email)));
@@ -939,6 +942,10 @@
             approved: false, unavailableSlots: {},
             soulOptIn: false, soulReqLimit: 0, soulApproved: false, soulMaxLimit: 0,
             adminDocCutPct: 0, adminRepCutPct: 0,
+            activePlan: "trial",
+maxReps: 2,
+hasReception: true,
+subscriptionExpiry: subscriptionExpiry,
             createdAt: new Date().toISOString()
           });
 
