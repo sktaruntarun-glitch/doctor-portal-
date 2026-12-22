@@ -322,7 +322,7 @@
 
           <div id="docSubRenewForm" class="hidden" style="margin-top:10px; padding-top:10px; border-top:1px dashed #cbd5e1;">
             <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Select Plan:</label>
-            <select id="docSubPlanSelect" style="width:100%; margin-bottom:8px;">
+            <select id="docSubPlanSelect" onchange="window.updateDocSubQr()" style="width:100%; margin-bottom:8px;">
               <option value="basic_30">Basic (30 Days) — ₹299 (Receptionist, 0 Reps)</option>
               <option value="basic_60">Basic (60 Days) — ₹499 (Receptionist, 0 Reps)</option>
               <option value="growth_30">Growth (30 Days) — ₹599 (Receptionist, 2 Reps)</option>
@@ -330,6 +330,18 @@
               <option value="pro_30">Pro (30 Days) — ₹999 (Receptionist, 10 Reps)</option>
               <option value="pro_60">Pro (60 Days) — ₹1,599 (Receptionist, 10 Reps)</option>
             </select>
+                       <!-- Dynamic UPI QR & Pay Box -->
+            <div id="docSubPayBox" style="background:#fff; border:1px dashed #2563eb; border-radius:8px; padding:10px; margin-bottom:8px; text-align:center;">
+              <div style="font-size:12px; font-weight:700; color:#1e40af; margin-bottom:4px;">Scan QR or Pay via UPI App</div>
+              <img id="docSubQrImg" src="" alt="UPI QR Code" style="width:150px; height:150px; border:1px solid #cbd5e1; border-radius:8px; margin:4px auto; display:block;" />
+              <div style="font-size:12px; color:#334155; margin-top:4px;">
+                UPI ID: <b id="docSubAdminUpiText">Loading...</b> • Amount: <b id="docSubAmountText" style="color:#15803d;">₹299</b>
+              </div>
+              <a id="docSubUpiPayLink" href="#" style="display:inline-block; margin-top:6px; padding:6px 14px; background:#2563eb; color:#fff; border-radius:6px; text-decoration:none; font-size:12px; font-weight:700;">
+                📱 Pay Now via UPI App
+              </a>
+            </div>
+ 
             <input type="text" id="docSubUtrInput" placeholder="Enter 12-Digit UPI UTR Number *" style="width:100%; margin-bottom:8px;" />
             <button type="button" class="btn-success" style="width:100%;" onclick="window.submitDoctorSubscriptionUtr()">Submit Renewal Request</button>
             <div id="docSubMsg" style="font-size:12px; font-weight:600; margin-top:6px;"></div>
@@ -1024,6 +1036,49 @@ window.renderDoctorSubscriptionCard = function(docData) {
     titleEl.style.color = "#166534";
     titleEl.innerText = `✅ Plan Active: ${plan}`;
     metaEl.innerText = expiry ? `Valid till ${expiry}` : "Free Trial Active";
+  }
+  window.updateDocSubQr();
+
+};
+window.cachedAdminUpi = "";
+
+window.updateDocSubQr = async function() {
+  const sel = document.getElementById("docSubPlanSelect");
+  if (!sel) return;
+
+  const amountMap = {
+    basic_30: 299,
+    basic_60: 499,
+    growth_30: 599,
+    growth_60: 899,
+    pro_30: 999,
+    pro_60: 1599
+  };
+  const amt = amountMap[sel.value] || 299;
+
+  // Admin UPI platform_settings se fetch karein (ek baar)
+  if (!window.cachedAdminUpi) {
+    let upi = typeof ADMIN_UPI_ID !== "undefined" ? ADMIN_UPI_ID : "";
+    try {
+      const setSnap = await getDocs(collection(db, "platform_settings"));
+      setSnap.forEach(s => { if (s.data().adminUpiId) upi = s.data().adminUpiId; });
+    } catch (e) {}
+    window.cachedAdminUpi = upi;
+  }
+
+  const upiId = window.cachedAdminUpi;
+  const upiTextEl = document.getElementById("docSubAdminUpiText");
+  const amtTextEl = document.getElementById("docSubAmountText");
+  const qrImg = document.getElementById("docSubQrImg");
+  const payLink = document.getElementById("docSubUpiPayLink");
+
+  if (upiTextEl) upiTextEl.innerText = upiId || "Not Set";
+  if (amtTextEl) amtTextEl.innerText = "₹" + amt;
+
+  if (upiId) {
+    const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent("AtharvaConnect")}&am=${amt}&cu=INR&tn=${encodeURIComponent("Plan " + sel.value)}`;
+    if (payLink) payLink.href = upiUri;
+    if (qrImg) qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(upiUri)}`;
   }
 };
 
