@@ -1021,7 +1021,16 @@ window.renderDoctorSubscriptionCard = function(docData) {
     card.style.borderColor = "#93c5fd";
     titleEl.style.color = "#1e40af";
     titleEl.innerText = "⏳ Renewal Pending Admin Approval";
-    metaEl.innerText = `Requested: ${docData.pendingPlan || plan} | UTR: ${docData.pendingUtr || "-"}`;
+    const ADMIN_WA_NUMBER = "917633048903"; // Apna 10-digit WhatsApp number (91 ke saath)
+const docName = docData.name || "Doctor";
+const waText = `Hello Admin, I have submitted a subscription renewal request.\nDoctor: ${docName}\nPlan: ${docData.pendingPlan || plan}\nUTR: ${docData.pendingUtr || "-"}\nPlease verify & approve.`;
+const waUrl = `https://wa.me/${ADMIN_WA_NUMBER}?text=${encodeURIComponent(waText)}`;
+
+metaEl.innerHTML = `Requested: <b>${docData.pendingPlan || plan}</b> | UTR: <b>${docData.pendingUtr || "-"}</b><br>
+  <a href="${waUrl}" target="_blank" style="display:inline-block; margin-top:6px; padding:5px 10px; background:#16a34a; color:#fff; border-radius:6px; text-decoration:none; font-weight:700; font-size:12px;">
+    📲 Notify Admin on WhatsApp
+  </a>`;
+
     renewForm.classList.add("hidden");
   } else if (expiry && today > expiry) {
     card.style.background = "#fef2f2";
