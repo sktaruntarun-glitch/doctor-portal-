@@ -241,7 +241,16 @@
           <input type="text" id="specialization" placeholder="Degree / Specialization (e.g. MBBS, MD, BHMS) *" />
           <input type="text" id="experience" placeholder="Experience (e.g. 10 Years)" />
           <input type="text" id="clinicName" placeholder="Clinic / Hospital / Lab Name *" />
-          <input type="text" id="clinicAddress" placeholder="Full Clinic Address (Area, City) *" />
+          <input type="text" id="clinicAddress" placeholder="Full Clinic Address (Area / Landmark) *" />
+          <input type="text" id="clinicCity" list="citySuggestions" placeholder="City * (e.g. Patna, Gaya)" required />
+<datalist id="citySuggestions">
+  <option value="Patna"></option>
+  <option value="Danapur"></option>
+  <option value="Gaya"></option>
+  <option value="Muzaffarpur"></option>
+  <option value="Bhagalpur"></option>
+  <option value="Darbhanga"></option>
+</datalist>
           <input type="url" id="mapLink" placeholder="Google Maps Location Link (Optional)" />
           <input type="url" id="photoUrl" placeholder="Doctor Photo URL (Optional)" />
           <input type="text" id="regNumber" placeholder="Medical Registration Number *" />
@@ -294,6 +303,8 @@
           <div style="display:flex; gap:6px;">
             <input type="text" id="docSearchInput" placeholder="Search Doctor, Clinic or Area..." onkeyup="filterDoctors()" style="flex:2; margin:0;" />
             <select id="docSpecFilter" onchange="filterDoctors()" style="flex:1; margin:0;"><option value="">All Degrees</option></select>
+            <select id="docCityFilter" onchange="filterDoctors()" style="flex:1; margin:0;"><option value="">All Cities</option></select>
+
           </div>
         </div>
 
@@ -957,11 +968,16 @@
           const experience = document.getElementById("experience").value.trim();
           const clinicName = document.getElementById("clinicName").value.trim();
           const clinicAddress = document.getElementById("clinicAddress").value.trim();
+          const rawCity = (document.getElementById("clinicCity")?.value || "").trim();
+const clinicCity = rawCity
+  ? rawCity.charAt(0).toUpperCase() + rawCity.slice(1).toLowerCase()
+  : "";
+
           const mapLink = document.getElementById("mapLink").value.trim();
           const photoUrl = document.getElementById("photoUrl").value.trim();
           const regNumber = document.getElementById("regNumber").value.trim();
           const fee = document.getElementById("fee").value.trim();
-          if (!specialization || !clinicName || !clinicAddress || !regNumber || !fee) {
+          if (!specialization || !clinicName || !clinicAddress || !clinicCity || !regNumber || !fee) {
             return (msg.innerText = "Please fill in all required Doctor details.");
           }
 const trialExpiry = new Date();
@@ -976,7 +992,7 @@ const subscriptionExpiry = trialExpiry.toISOString().split("T")[0];
 
           await addDoc(collection(db, "users"), {
             name, phone, email, role: "doctor",
-            specialization, experience, clinicName, clinicAddress,
+            specialization, experience, clinicName, clinicAddress,city: clinicCity,
             mapLink, photoUrl, regNumber, fee, followupDays: 15,
             startTime: "9:00 AM", endTime: "8:00 PM", offDays: [], holidays: "",
             approved: false, unavailableSlots: {},
@@ -1878,6 +1894,16 @@ window.renderDoctorSubscriptionCard(d);
       const sel = document.getElementById("docSpecFilter");
       sel.innerHTML = '<option value="">All Degrees</option>';
       specs.forEach(sp => { sel.innerHTML += `<option value="${sp.toLowerCase()}">${sp}</option>`; });
+      const citySel = document.getElementById("docCityFilter");
+if (citySel) {
+  const prevCity = citySel.value;
+  const cities = [...new Set(
+    verifiedDoctorsCache.map(x => (x.city || "").trim()).filter(Boolean)
+  )].sort();
+  citySel.innerHTML = `<option value="">All Cities</option>` +
+    cities.map(c => `<option value="${c.toLowerCase()}">${c}</option>`).join("");
+  if (cities.map(c => c.toLowerCase()).includes(prevCity)) citySel.value = prevCity;
+}
       filterDoctors();
     }
 
@@ -1897,6 +1923,7 @@ window.renderDoctorSubscriptionCard(d);
       const box = document.getElementById("doctorsList");
       const term = (document.getElementById("docSearchInput").value || "").toLowerCase().trim();
       const specVal = (document.getElementById("docSpecFilter").value || "").toLowerCase().trim();
+const cityVal = (document.getElementById("docCityFilter")?.value || "").toLowerCase().trim();
 
       let filtered = verifiedDoctorsCache.filter(info => {
         const matchText = !term ||
@@ -1905,11 +1932,13 @@ window.renderDoctorSubscriptionCard(d);
           (info.clinicAddress || "").toLowerCase().includes(term) ||
           (info.specialization || "").toLowerCase().includes(term);
         const matchSpec = !specVal || (info.specialization || "").toLowerCase().trim() === specVal;
-        return matchText && matchSpec;
+        const matchCity = !cityVal || (info.city || "").toLowerCase().trim() === cityVal;
+return matchText && matchSpec && matchCity;
+
       });
 
       // Auto-select the specific doctor if opened via ?doc=DOCTOR_ID QR/Link
-      if (qrSelectedDocId && !term && !specVal) {
+      if (qrSelectedDocId && !term && !specVal && !cityVal) {
         const qrMatch = verifiedDoctorsCache.filter(info => info.id === qrSelectedDocId);
         if (qrMatch.length > 0) {
           filtered = qrMatch;
