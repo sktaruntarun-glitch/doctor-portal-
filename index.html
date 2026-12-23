@@ -633,9 +633,11 @@
         <!-- Registered Doctors -->
         <div class="card">
           <div class="section-title">Registered Doctors (<span id="adminDocCount">0</span>)</div>
-          <div style="display:flex; gap:6px; margin-bottom:10px;">
+          <div style="display:flex; flex-wrap:wrap;gap:6px; margin-bottom:10px;">
             <input type="text" id="adminDocSearchInput" placeholder="Search doctor, clinic, city..." onkeyup="filterAdminDoctors(true)" style="flex:2; margin:0;" />
             <select id="adminDocStatusFilter" onchange="filterAdminDoctors(true)" style="flex:1; margin:0;">
+              <select id="adminCityFilter" onchange="filterAdminDoctors(true)" style="flex:1; margin:0;"><option value="">All Cities</option></select>
+
               <option value="all">All</option>
               <option value="pending">Pending</option>
               <option value="verified">Verified</option>
@@ -3779,6 +3781,17 @@ const address = document.getElementById("recPatientAddress").value.trim();
       dSel.innerHTML = "";
       dSnap.forEach(d => allAdminDoctorsCache.push({ id: d.id, ...d.data() }));
       allAdminDoctorsCache.sort((a, b) => Number(!!a.approved) - Number(!!b.approved));
+      const adminCitySel = document.getElementById("adminCityFilter");
+if (adminCitySel) {
+  const prev = adminCitySel.value;
+  const cities = [...new Set(
+    allAdminDoctorsCache.map(x => (x.city || "").trim()).filter(Boolean)
+  )].sort();
+  adminCitySel.innerHTML = `<option value="">All Cities</option>` +
+    cities.map(c => `<option value="${c.toLowerCase()}">${c}</option>`).join("");
+  if (cities.map(c => c.toLowerCase()).includes(prev)) adminCitySel.value = prev;
+}
+
       allAdminDoctorsCache.forEach(i => {
         dSel.innerHTML += `<option value="${i.id}">${i.name} (${i.clinicName || "Clinic"})</option>`;
       });
@@ -3795,9 +3808,12 @@ const address = document.getElementById("recPatientAddress").value.trim();
       const countEl = document.getElementById("adminDocCount");
       const term = (document.getElementById("adminDocSearchInput")?.value || "").toLowerCase().trim();
       const statusVal = document.getElementById("adminDocStatusFilter")?.value || "all";
+const cityVal = (document.getElementById("adminCityFilter")?.value || "").toLowerCase().trim();
 
       const filtered = allAdminDoctorsCache.filter(i => {
         const isOk = i.approved === true;
+        if (cityVal && (i.city || "").toLowerCase().trim() !== cityVal) return false;
+
         if (statusVal === "pending" && isOk) return false;
         if (statusVal === "verified" && !isOk) return false;
         if (!term) return true;
