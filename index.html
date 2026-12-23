@@ -3886,7 +3886,16 @@ const address = document.getElementById("recPatientAddress").value.trim();
         pendingUtr: ""
       });
 
-      alert(`Plan approved! Active: ${info.name.toUpperCase()} till ${newExpiry} (Max Reps: ${info.maxReps})`);
+    // Approve hone ke turant baad doctor ko WhatsApp Confirmation bhejne ke liye:
+const docObj = (typeof allAdminDoctorsCache !== "undefined") ? allAdminDoctorsCache.find(d => d.id === docId) : null;
+const docPhone = docObj ? (docObj.phone || "") : "";
+const docName = docObj ? (docObj.name || "Doctor") : "Doctor";
+
+if (docPhone && confirm(`Plan approved! Active: ${newPlan} till ${newExpiry}.\n\nKya doctor ko WhatsApp par confirmation bhejna hai?`)) {
+  const waMsg = `Hello ${docName}, your subscription plan (*${newPlan}*) has been approved and is now active till *${newExpiry}* (Max Reps: ${maxReps}). Thank you!`;
+  window.open(makeWaLink(docPhone, waMsg), "_blank");
+}
+
       loadAdminData();
     };
 
