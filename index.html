@@ -636,12 +636,11 @@
           <div style="display:flex; flex-wrap:wrap;gap:6px; margin-bottom:10px;">
             <input type="text" id="adminDocSearchInput" placeholder="Search doctor, clinic, city..." onkeyup="filterAdminDoctors(true)" style="flex:2; margin:0;" />
             <select id="adminDocStatusFilter" onchange="filterAdminDoctors(true)" style="flex:1; margin:0;">
-              <select id="adminCityFilter" onchange="filterAdminDoctors(true)" style="flex:1; margin:0;"><option value="">All Cities</option></select>
-
               <option value="all">All</option>
               <option value="pending">Pending</option>
-              <option value="verified">Verified</option>
-            </select>
+              <option value="verified">Verified</option></select>
+            <select id="adminCityFilter" onchange="filterAdminDoctors(true)" style="flex:1; margin:0;"><option value="">All Cities</option>
+              </select>
           </div>
 
           <!-- Admin Doctor Edit Box -->
