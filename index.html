@@ -653,6 +653,7 @@
             <input type="text" id="admEditExperience" placeholder="Experience" />
             <input type="text" id="admEditClinicName" placeholder="Clinic Name *" />
             <input type="text" id="admEditAddress" placeholder="Clinic Address *" />
+            <input type="text" id="admEditCity" placeholder="City (e.g. Patna, Gaya)" />
             <input type="url" id="admEditMapLink" placeholder="Map Link" />
             <input type="url" id="admEditPhotoUrl" placeholder="Photo URL" />
             <input type="text" id="admEditRegNumber" placeholder="Reg Number *" />
@@ -3715,6 +3716,7 @@ const address = document.getElementById("recPatientAddress").value.trim();
       document.getElementById("admEditExperience").value = d.experience || "";
       document.getElementById("admEditClinicName").value = d.clinicName || "";
       document.getElementById("admEditAddress").value = d.clinicAddress || "";
+      document.getElementById("admEditCity").value = d.city || "";
       document.getElementById("admEditMapLink").value = d.mapLink || "";
       document.getElementById("admEditPhotoUrl").value = d.photoUrl || "";
       document.getElementById("admEditRegNumber").value = d.regNumber || "";
@@ -3751,6 +3753,7 @@ const address = document.getElementById("recPatientAddress").value.trim();
         experience: document.getElementById("admEditExperience").value.trim(),
         clinicName: document.getElementById("admEditClinicName").value.trim(),
         clinicAddress: document.getElementById("admEditAddress").value.trim(),
+        city: document.getElementById("admEditCity").value.trim().toUpperCase(),
         mapLink: document.getElementById("admEditMapLink").value.trim(),
         photoUrl: document.getElementById("admEditPhotoUrl").value.trim(),
         regNumber: document.getElementById("admEditRegNumber").value.trim(),
