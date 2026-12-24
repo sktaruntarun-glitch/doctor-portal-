@@ -168,6 +168,40 @@
     .check-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 12px; }
     .check-pills label { display: inline-flex; align-items: center; gap: 4px; background: #f8fafc; padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 6px; margin: 0; }
     .check-pills input { width: auto; margin: 0; }
+    /* AtharvaConnect Modern UI Upgrade */
+body {
+  background: radial-gradient(circle at top right, #eff6ff 0%, #f8fafc 45%, #f1f5f9 100%);
+}
+.auth-card, .card {
+  border-radius: 16px;
+  box-shadow: 0 12px 30px rgba(15, 35, 80, 0.08);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+}
+.feat-icon-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #eff6ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 8px auto;
+  font-size: 20px;
+}
+.partner-footer-link {
+  color: #64748b;
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  background: none;
+  border: none;
+  padding: 4px;
+  margin-top: 6px;
+}
+.partner-footer-link:hover {
+  color: #1e3a8a;
+}
+
   </style>
 </head>
 <body>
@@ -215,13 +249,13 @@
           <button type="button" id="tabLogin" class="auth-tab active" onclick="setAuthMode('login')">Login</button>
           <button type="button" id="tabRegister" class="auth-tab" onclick="setAuthMode('register')">Register</button>
         </div>
-
+<div id="roleSelectBox" style="display:none;">
         <label>Select Role</label>
         <select id="roleSelect" onchange="updateAuthFields()">
           <option value="patient">Patient (Mobile Login)</option>
           <option value="doctor">Doctor / Clinic</option>
         </select>
-
+</div>
         <div id="nameWrap" class="hidden">
           <input type="text" id="fullName" placeholder="Full Name *" />
         </div>
@@ -287,6 +321,11 @@
 
       <div style="text-align:center; font-size:11px; color:#64748b; margin-top:14px;">
         © 2026 AtharvaConnect • Secure Digital Healthcare Portal
+        <div style="text-align:center; margin-top:4px;">
+  <button type="button" class="partner-footer-link" onclick="togglePartnerLogin()">
+    Are you a Doctor? Partner Login / Register
+  </button>
+</div>
       </div>
     </div>
 
@@ -4800,6 +4839,15 @@ if (docPhone && confirm(`Plan approved! Active: ${newPlan} till ${newExpiry}.\n\
 
       setInterval(injectRoleCallButtons, 700);
     })();
+    function togglePartnerLogin() {
+  const box = document.getElementById("roleSelectBox");
+  if (!box) return;
+  const isHidden = box.style.display === "none";
+  box.style.display = isHidden ? "block" : "none";
+  if (isHidden) {
+    box.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+}
   </script>
 </body>
 </html> 
