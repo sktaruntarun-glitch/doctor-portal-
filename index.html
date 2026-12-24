@@ -4839,7 +4839,7 @@ if (docPhone && confirm(`Plan approved! Active: ${newPlan} till ${newExpiry}.\n\
 
       setInterval(injectRoleCallButtons, 700);
     })();
-    function togglePartnerLogin() {
+   window.togglePartnerLogin = function() {
   const box = document.getElementById("roleSelectBox");
   if (!box) return;
   const isHidden = box.style.display === "none";
@@ -4847,7 +4847,7 @@ if (docPhone && confirm(`Plan approved! Active: ${newPlan} till ${newExpiry}.\n\
   if (isHidden) {
     box.scrollIntoView({ behavior: "smooth", block: "center" });
   }
-}
+};
   </script>
 </body>
 </html> 
