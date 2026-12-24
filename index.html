@@ -168,6 +168,20 @@
     .check-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 12px; }
     .check-pills label { display: inline-flex; align-items: center; gap: 4px; background: #f8fafc; padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 6px; margin: 0; }
     .check-pills input { width: auto; margin: 0; }
+    /* Feature Cards Hover & Icon Polish */
+.feature-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.feature-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(15, 35, 80, 0.09);
+  border-color: #cbd5e1;
+}
+.feature-icon {
+  box-shadow: 0 4px 10px rgba(15, 35, 80, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+}
+
     /* AtharvaConnect Modern UI Upgrade */
 body {
   background: radial-gradient(circle at top right, #eff6ff 0%, #f8fafc 45%, #f1f5f9 100%);
@@ -176,17 +190,6 @@ body {
   border-radius: 16px;
   box-shadow: 0 12px 30px rgba(15, 35, 80, 0.08);
   border: 1px solid rgba(226, 232, 240, 0.85);
-}
-.feat-icon-badge {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: #eff6ff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto 8px auto;
-  font-size: 20px;
 }
 .partner-footer-link {
   color: #64748b;
