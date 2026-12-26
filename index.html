@@ -1934,6 +1934,7 @@ slotAvailUnsub = onSnapshot(slotQuery, (bkSnap) => {
         else { btn.classList.add("slot-avail"); btn.onclick = () => toggleSlot(docId, dateStr, slot, true, refreshFn); }
         grid.appendChild(btn);
       });
+});
     }
 
     async function toggleSlot(docId, dateStr, slot, close, refreshFn) {
