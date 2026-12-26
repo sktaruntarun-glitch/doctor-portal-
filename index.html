@@ -783,7 +783,8 @@ body {
       updateDoc,
       deleteDoc,
       query,
-      where
+      where,
+      runTransaction
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -2193,18 +2194,46 @@ return matchText && matchSpec && matchCity;
           };
         }
       }
+// 1. Create a unique Slot ID using doctorId, date, and timeSlot
+const cleanTime = String(timeSlot).trim().replace(/[:\s]/g, "-");
+const slotDocId = `${docId}_${date}_${cleanTime}`;
+const docRef = doc(db, "appointments", slotDocId);
 
-      const docRef = await addDoc(collection(db, "appointments"), {
-        doctorId: docId, doctorName: docInfo.name, clinicName: docInfo.clinicName || "",
-        fee: applicableDocFee, originalFee: Number(docInfo.fee || 0),
-        isFollowupFree: followRes.isFree, followupNote: feeNote,
-        bookingFee: BOOKING_FEE, utrNumber: utr,
-        patientId: currentUserData.uid, patientName: patNameInput,
-        patientPhone: currentUserData.phone || "", patientAddress: patAddr,
-        patientAge: patAge, patientGender: patGender, patientWeight: patWeight,
-        medicalConditions: condList.join(", "), symptoms: patSymptoms,
-        date, timeSlot, status: "Pending Verification", ...soulData
-      });
+// 2. Lock and save the slot using a Firestore transaction
+try {
+  await runTransaction(db, async (transaction) => {
+    const existing = await transaction.get(docRef);
+
+    // Block booking if slot already exists and is not Cancelled/Rejected
+    if (
+      existing.exists() &&
+      existing.data().status !== "Cancelled" &&
+      existing.data().status !== "Rejected"
+    ) {
+      throw "SLOT_TAKEN";
+    }
+
+    // Slot is available — lock and save the appointment
+    transaction.set(docRef, {
+      doctorId: docId, doctorName: docInfo.name, clinicName: docInfo.clinicName || "",
+      fee: applicableDocFee, originalFee: Number(docInfo.fee || 0),
+      isFollowupFree: followRes.isFree, followupNote: feeNote,
+      bookingFee: BOOKING_FEE, utrNumber: utr,
+      patientId: currentUserData.uid, patientName: patNameInput,
+      patientPhone: currentUserData.phone || "", patientAddress: patAddr,
+      patientAge: patAge, patientGender: patGender, patientWeight: patWeight,
+      medicalConditions: condList.join(", "), symptoms: patSymptoms,
+      date, timeSlot, status: "Pending Verification", ...soulData
+    });
+  });
+} catch (err) {
+  if (err === "SLOT_TAKEN") {
+    alert("Sorry, this slot has already been booked by another patient. Please select a different time slot.");
+    return;
+  }
+  throw err;
+}
+
 
       const token = docRef.id.slice(-5).toUpperCase();
       const banner = document.getElementById("bookingWaAlert");
