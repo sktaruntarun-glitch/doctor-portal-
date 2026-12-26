@@ -4880,6 +4880,67 @@ if (docPhone && confirm(`Plan approved! Active: ${newPlan} till ${newExpiry}.\n\
     box.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 };
+const POLICY_CONTENT = {
+  privacy: {
+    title: "Privacy Policy",
+    body: `
+      <p>We collect only the information required to manage doctor registrations and patient appointment bookings (such as name, contact number, email, clinic details, and symptoms).</p>
+      <p>Your information is shared only between the patient, the selected doctor, and the portal administrator for verification and appointment coordination. We do not sell your personal data to third parties.</p>
+      <p>For data updates or deletion requests, please contact the portal administrator.</p>
+    `
+  },
+  terms: {
+    title: "Terms & Conditions",
+    body: `
+      <p>AtharvaConnect is an online appointment booking platform connecting patients with registered doctors and clinics.</p>
+      <p>Doctors listed on the portal are responsible for the accuracy of their medical registration number, qualifications, fees, and clinical advice. The platform does not provide medical diagnosis or emergency services.</p>
+      <p>Appointment slots are subject to availability and verification by the doctor or clinic.</p>
+    `
+  },
+  refund: {
+    title: "Refund & Cancellation Policy",
+    body: `
+      <p><strong>Appointment Cancellation:</strong> Patients may request cancellation or rescheduling prior to the scheduled time slot, subject to clinic policy.</p>
+      <p><strong>Booking Fee:</strong> Any nominal online booking/platform fee is generally non-refundable once the slot is confirmed, except in cases where the doctor cancels the appointment or a duplicate payment occurs.</p>
+      <p><strong>Consultation Fee:</strong> Consultation fees paid at the clinic are settled directly with the clinic. Approved online refunds are typically processed within 5–7 working days.</p>
+    `
+  }
+};
+
+window.openPolicyModal = function(type) {
+  const data = POLICY_CONTENT[type];
+  if (!data) return;
+  document.getElementById("policyTitle").textContent = data.title;
+  document.getElementById("policyBody").innerHTML = data.body;
+  document.getElementById("policyModal").style.display = "flex";
+};
+
+window.closePolicyModal = function() {
+  document.getElementById("policyModal").style.display = "none";
+};
+
   </script>
+  <!-- Legal Footer & Modal -->
+<footer style="text-align:center; padding:18px 12px; margin-top:24px; border-top:1px solid #e2e8f0; font-size:13px; color:#64748b; background:#f8fafc;">
+  <p style="margin:0 0 8px 0;">© 2026 AtharvaConnect. All rights reserved.</p>
+  <div style="display:flex; justify-content:center; gap:14px; flex-wrap:wrap;">
+    <a href="javascript:void(0)" onclick="openPolicyModal('privacy')" style="color:#1e40af; text-decoration:none; font-weight:500;">Privacy Policy</a>
+    <span>•</span>
+    <a href="javascript:void(0)" onclick="openPolicyModal('terms')" style="color:#1e40af; text-decoration:none; font-weight:500;">Terms &amp; Conditions</a>
+    <span>•</span>
+    <a href="javascript:void(0)" onclick="openPolicyModal('refund')" style="color:#1e40af; text-decoration:none; font-weight:500;">Refund &amp; Cancellation</a>
+  </div>
+</footer>
+
+<div id="policyModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+  <div style="background:#ffffff; max-width:520px; width:100%; border-radius:12px; padding:20px; max-height:80vh; overflow-y:auto; box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
+      <h3 id="policyTitle" style="margin:0; font-size:18px; color:#0f172a;"></h3>
+      <button type="button" onclick="closePolicyModal()" style="border:none; background:#e2e8f0; border-radius:6px; padding:4px 10px; font-size:15px; cursor:pointer;">✕</button>
+    </div>
+    <div id="policyBody" style="font-size:14px; line-height:1.6; color:#334155;"></div>
+  </div>
+</div>
+
 </body>
 </html> 
