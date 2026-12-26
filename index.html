@@ -1351,6 +1351,7 @@ let slotAvailUnsub2 = null;
 let patBookUnsubById = null;
 let patBookUnsubByPhone = null;
 let docApptsUnsub = null;
+let adminBookingsUnsub = null;
     window.loadStaffDashboard = async function() {
       const s = currentUserData;
       if (!s || !s.doctorId) return;
@@ -4316,108 +4317,120 @@ if (docPhone && confirm(`Plan approved! Active: ${newPlan} till ${newExpiry}.\n\
       alert("Admin UPI ID saved: " + upi);
     };
 
-    window.loadAdminBookings = async function() {
-      const bBox = document.getElementById("adminBookingsList");
-      const revBox = document.getElementById("adminRevenueBox");
-      const adminFilterDate = (document.getElementById("adminBookingFilterDate")?.value || "").trim();
-      bBox.innerHTML = "Loading...";
+  window.loadAdminBookings = async function() {
+  const bBox = document.getElementById("adminBookingsList");
+  const revBox = document.getElementById("adminRevenueBox");
+  const adminFilterDate = (document.getElementById("adminBookingFilterDate")?.value || "").trim();
+  bBox.innerHTML = "Loading...";
 
-      try {
-        const [dSnap, bSnap, rSnap, setSnap] = await Promise.all([
-          getDocs(query(collection(db, "users"), where("role", "==", "doctor"))),
-          getDocs(collection(db, "appointments")),
-          getDocs(collection(db, "representatives")),
-          getDocs(collection(db, "platform_settings"))
-        ]);
+  // Purana listener band karein
+  if (typeof adminBookingsUnsub === "function") {
+    adminBookingsUnsub();
+    adminBookingsUnsub = null;
+  }
 
-        const docPhones = {}, docNames = {};
-        dSnap.forEach(d => {
-          docPhones[d.id] = d.data().phone || "";
-          docNames[d.id] = d.data().name || "Doctor";
-        });
+  try {
+    // Doctors, reps, aur settings ek baar load karein
+    const [dSnap, rSnap, setSnap] = await Promise.all([
+      getDocs(query(collection(db, "users"), where("role", "==", "doctor"))),
+      getDocs(collection(db, "representatives")),
+      getDocs(collection(db, "platform_settings"))
+    ]);
 
-        let pendingRepApprovals = 0;
-        const pendingRepDocs = new Set();
-        rSnap.forEach(r => {
-          const rd = r.data();
-          if (!rd.approved) {
-            pendingRepApprovals++;
-            if (rd.doctorId) pendingRepDocs.add(docNames[rd.doctorId] || "Doctor");
-          }
-        });
+    const docPhones = {}, docNames = {};
+    dSnap.forEach(d => {
+      docPhones[d.id] = d.data().phone || "";
+      docNames[d.id] = d.data().name || "Doctor";
+    });
 
-        let allList = [], totalVerifiedCount = 0, totalEarnings = 0, pendingVerifyCount = 0;
-        const pendingUtrDocs = new Set();
-
-        bSnap.forEach(b => {
-          const item = { id: b.id, ...b.data() };
-          allList.push(item);
-          if (item.status === "Booked" || item.status === "Completed") {
-            totalVerifiedCount++;
-            totalEarnings += Number(item.bookingFee || 0);
-            if (item.status === "Completed" && item.soulCode) {
-              totalEarnings += Number(item.adminFromDoc || 0) + Number(item.adminFromRep || 0);
-              if (item.settlementStatus === "PendingAdmin") {
-                pendingUtrDocs.add(item.doctorName || docNames[item.doctorId] || "Doctor");
-              }
-            }
-          } else if (item.status === "Pending Verification") {
-            pendingVerifyCount++;
-          }
-        });
-
-        let currentAdminUpi = ADMIN_UPI_ID;
-        setSnap.forEach(s => { if (s.data().adminUpiId) currentAdminUpi = s.data().adminUpiId; });
-
-        revBox.innerHTML = `<h3 style="margin:0 0 6px; color:#1e3a8a;">Admin Commission &amp; Booking Summary</h3>
-          <p style="font-size:13px; color:#1e293b; margin:2px 0;">Verified Bookings: <strong>${totalVerifiedCount}</strong> • Total Booking Fee Earned: <strong style="color:#15803d;">₹${totalEarnings}</strong></p>
-          <p style="font-size:12px; color:#b45309; margin:2px 0;">Pending Patient UPI Verification: <strong>${pendingVerifyCount}</strong></p>
-          ${pendingUtrDocs.size > 0 || pendingRepApprovals > 0 ? `
-            <div style="margin-top:8px; padding:8px 10px; background:#fef2f2; border:1px solid #f87171; border-radius:6px; font-size:12px; color:#991b1b;">
-              ${pendingUtrDocs.size > 0 ? `<div>⏳ <b>Settlement UTR Pending (${pendingUtrDocs.size} Doctor):</b> ${[...pendingUtrDocs].join(", ")}</div>` : ""}
-              ${pendingRepApprovals > 0 ? `<div>👤 <b>New Rep Approval Pending (${pendingRepApprovals}):</b> ${[...pendingRepDocs].join(", ")}</div>` : ""}
-            </div>
-          ` : `<p style="font-size:11px; color:#15803d; margin-top:4px;">✓ No pending Doctor UTRs or Rep approvals</p>`}
-          <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #cbd5e1; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-            <input type="text" id="adminUpiInput" value="${currentAdminUpi}" placeholder="Admin UPI ID (e.g. name@okicici)" style="flex:1; min-width:170px; padding:6px 8px; font-size:12px; margin:0;" />
-            <button type="button" class="btn-primary" style="padding:6px 10px; font-size:12px; width:auto;" onclick="saveAdminUpi()">Save Admin UPI</button>
-          </div>`;
-
-        let bList = adminFilterDate ? allList.filter(bk => (bk.date || "").trim() === adminFilterDate) : allList;
-        bList.sort((a, b) => getSlotTimestamp(b.date, b.timeSlot || b.time).localeCompare(getSlotTimestamp(a.date, a.timeSlot || a.time)));
-
-        bBox.innerHTML = bList.length === 0 ? `<p>${adminFilterDate ? "No appointments found for " + adminFilterDate + "." : "No appointments found."}</p>` : "";
-        bList.forEach(bk => {
-          const token = (bk.token || bk.id.slice(-5)).toUpperCase();
-          const feeDisplay = bk.followupNote ? bk.followupNote : `₹${bk.fee || 0}`;
-          const sl = bk.timeSlot || bk.time || "";
-          const patMsg = `Hello ${bk.patientName}, your appointment with ${bk.doctorName} on ${bk.date} (${sl}) (Token #${token}) is updated. Status: *${bk.status}*. Clinic Fee: ${feeDisplay}`;
-          const docMsg = `Hello ${bk.doctorName}, appointment for Patient *${bk.patientName}* (Token #${token}) on Date: ${bk.date} (${sl}) is *${bk.status}*. Clinic Fee: ${feeDisplay}`;
-          const dPhone = docPhones[bk.doctorId] || "";
-          const verifyBtn = bk.status === "Pending Verification"
-            ? `<button type="button" class="btn-primary" style="width:auto; padding:7px 11px; font-size:12px;" onclick="updateBookingStatus('${bk.id}','Booked','admin')">Verify &amp; Book</button>`
-            : "";
-
-          bBox.innerHTML += `<div class="card">
-            <strong>${bk.patientName}</strong> → ${bk.doctorName} ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
-            <p>Date: ${bk.date} ${sl ? "(" + sl + ")" : ""}</p>
-            ${bk.labReportUrl ? `<p style="margin:6px 0;"><a href="${bk.labReportUrl}" target="_blank" style="display:inline-block; padding:6px 12px; background:#16a34a; color:#fff; border-radius:6px; text-decoration:none; font-size:12px; font-weight:600;">👁 View Report</a></p>` : ""}
-
-            <p style="font-size:12px; color:#0f294a;">Booking Fee: <b>₹${bk.bookingFee || 0}</b> ${bk.utrNumber ? "(UTR: <b>" + bk.utrNumber + "</b>)" : ""} • Clinic Fee: <b>${feeDisplay}</b></p>
-            ${bk.soulCode ? `<p style="font-size:11px; color:#854d0e; background:#fefce8; padding:4px 7px; border-radius:5px; margin-top:4px;">Soul Code: <b>${bk.soulCode}</b> (${bk.repName}) • Rep Net: <b>₹${bk.repNetPayable || 0}</b> • Platform Fee: <b>₹${(bk.adminFromDoc || 0) + (bk.adminFromRep || 0)}</b></p>` : ""}
-            <div class="btn-row">
-              ${verifyBtn}
-              ${bk.status !== "Completed" && bk.status !== "Cancelled" ? `<button type="button" class="btn-danger" style="padding:7px 10px; font-size:12px;" onclick="if(confirm('Cancel this appointment?')) updateBookingStatus('${bk.id}','Cancelled','admin')">Cancel</button>` : ""}
-              <a class="btn-wa" target="_blank" href="${makeWaLink(bk.patientPhone, patMsg)}">WA Patient</a>
-              <a class="btn-wa" style="background:#0d9488;" target="_blank" href="${makeWaLink(dPhone, docMsg)}">WA Doctor</a>
-              ${bk.repPhone ? `<a class="btn-wa" style="background:#7c3aed;" target="_blank" href="${makeWaLink(bk.repPhone, `Hello ${bk.repName}, Patient ${bk.patientName} booked with ${bk.doctorName} on ${bk.date} using Soul Code ${bk.soulCode}. Status: ${bk.status}. Net Commission: ₹${bk.repNetPayable || 0}`)}">WA Rep</a>` : ""}
-            </div>
-          </div>`;
-        });
-      } catch (err) {
-        bBox.innerHTML = `<p style="color:#dc2626;">Error: ${err.message}</p>`;
+    let pendingRepApprovals = 0;
+    const pendingRepDocs = new Set();
+    rSnap.forEach(r => {
+      const rd = r.data();
+      if (!rd.approved) {
+        pendingRepApprovals++;
+        if (rd.doctorId) pendingRepDocs.add(docNames[rd.doctorId] || "Doctor");
       }
-    };
+    });
+
+    let currentAdminUpi = ADMIN_UPI_ID;
+    setSnap.forEach(s => { if (s.data().adminUpiId) currentAdminUpi = s.data().adminUpiId; });
+
+    // Appointments par real-time listener lagayein
+    adminBookingsUnsub = onSnapshot(collection(db, "appointments"), (bSnap) => {
+      let allList = [], totalVerifiedCount = 0, totalEarnings = 0, pendingVerifyCount = 0;
+      const pendingUtrDocs = new Set();
+
+      bSnap.forEach(b => {
+        const item = { id: b.id, ...b.data() };
+        allList.push(item);
+        if (item.status === "Booked" || item.status === "Completed") {
+          totalVerifiedCount++;
+          totalEarnings += Number(item.bookingFee || 0);
+          if (item.status === "Completed" && item.soulCode) {
+            totalEarnings += Number(item.adminFromDoc || 0) + Number(item.adminFromRep || 0);
+            if (item.settlementStatus === "PendingAdmin") {
+              pendingUtrDocs.add(item.doctorName || docNames[item.doctorId] || "Doctor");
+            }
+          }
+        } else if (item.status === "Pending Verification") {
+          pendingVerifyCount++;
+        }
+      });
+
+      revBox.innerHTML = `<h3 style="margin:0 0 6px; color:#1e3a8a;">Admin Commission &amp; Booking Summary</h3>
+        <p style="font-size:13px; color:#1e293b; margin:2px 0;">Verified Bookings: <strong>${totalVerifiedCount}</strong> • Total Booking Fee Earned: <strong style="color:#15803d;">₹${totalEarnings}</strong></p>
+        <p style="font-size:12px; color:#b45309; margin:2px 0;">Pending Patient UPI Verification: <strong>${pendingVerifyCount}</strong></p>
+        ${pendingUtrDocs.size > 0 || pendingRepApprovals > 0 ? `
+          <div style="margin-top:8px; padding:8px 10px; background:#fef2f2; border:1px solid #f87171; border-radius:6px; font-size:12px; color:#991b1b;">
+            ${pendingUtrDocs.size > 0 ? `<div>⏳ <b>Settlement UTR Pending (${pendingUtrDocs.size} Doctor):</b> ${[...pendingUtrDocs].join(", ")}</div>` : ""}
+            ${pendingRepApprovals > 0 ? `<div>👤 <b>New Rep Approval Pending (${pendingRepApprovals}):</b> ${[...pendingRepDocs].join(", ")}</div>` : ""}
+          </div>
+        ` : `<p style="font-size:11px; color:#15803d; margin-top:4px;">✓ No pending Doctor UTRs or Rep approvals</p>`}
+        <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #cbd5e1; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <input type="text" id="adminUpiInput" value="${currentAdminUpi}" placeholder="Admin UPI ID (e.g. name@okicici)" style="flex:1; min-width:170px; padding:6px 8px; font-size:12px; margin:0;" />
+          <button type="button" class="btn-primary" style="padding:6px 10px; font-size:12px; width:auto;" onclick="saveAdminUpi()">Save Admin UPI</button>
+        </div>`;
+
+      let bList = adminFilterDate ? allList.filter(bk => (bk.date || "").trim() === adminFilterDate) : allList;
+      bList.sort((a, b) => getSlotTimestamp(b.date, b.timeSlot || b.time).localeCompare(getSlotTimestamp(a.date, a.timeSlot || a.time)));
+
+      bBox.innerHTML = bList.length === 0 ? `<p>${adminFilterDate ? "No appointments found for " + adminFilterDate + "." : "No appointments found."}</p>` : "";
+      bList.forEach(bk => {
+        const token = (bk.token || bk.id.slice(-5)).toUpperCase();
+        const feeDisplay = bk.followupNote ? bk.followupNote : `₹${bk.fee || 0}`;
+        const sl = bk.timeSlot || bk.time || "";
+        const patMsg = `Hello ${bk.patientName}, your appointment with ${bk.doctorName} on ${bk.date} (${sl}) (Token #${token}) is updated. Status: *${bk.status}*. Clinic Fee: ${feeDisplay}`;
+        const docMsg = `Hello ${bk.doctorName}, appointment for Patient *${bk.patientName}* (Token #${token}) on Date: ${bk.date} (${sl}) is *${bk.status}*. Clinic Fee: ${feeDisplay}`;
+        const dPhone = docPhones[bk.doctorId] || "";
+        const verifyBtn = bk.status === "Pending Verification"
+          ? `<button type="button" class="btn-primary" style="width:auto; padding:7px 11px; font-size:12px;" onclick="updateBookingStatus('${bk.id}','Booked','admin')">Verify &amp; Book</button>`
+          : "";
+
+        bBox.innerHTML += `<div class="card">
+          <strong>${bk.patientName}</strong> → ${bk.doctorName} ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
+          <p>Date: ${bk.date} ${sl ? "(" + sl + ")" : ""}</p>
+          ${bk.labReportUrl ? `<p style="margin:6px 0;"><a href="${bk.labReportUrl}" target="_blank" style="display:inline-block; padding:6px 12px; background:#16a34a; color:#fff; border-radius:6px; text-decoration:none; font-size:12px; font-weight:600;">👁 View Report</a></p>` : ""}
+
+          <p style="font-size:12px; color:#0f294a;">Booking Fee: <b>₹${bk.bookingFee || 0}</b> ${bk.utrNumber ? "(UTR: <b>" + bk.utrNumber + "</b>)" : ""} • Clinic Fee: <b>${feeDisplay}</b></p>
+          ${bk.soulCode ? `<p style="font-size:11px; color:#854d0e; background:#fefce8; padding:4px 7px; border-radius:5px; margin-top:4px;">Soul Code: <b>${bk.soulCode}</b> (${bk.repName}) • Rep Net: <b>₹${bk.repNetPayable || 0}</b> • Platform Fee: <b>₹${(bk.adminFromDoc || 0) + (bk.adminFromRep || 0)}</b></p>` : ""}
+          <div class="btn-row">
+            ${verifyBtn}
+            ${bk.status !== "Completed" && bk.status !== "Cancelled" ? `<button type="button" class="btn-danger" style="padding:7px 10px; font-size:12px;" onclick="if(confirm('Cancel this appointment?')) updateBookingStatus('${bk.id}','Cancelled','admin')">Cancel</button>` : ""}
+            <a class="btn-wa" target="_blank" href="${makeWaLink(bk.patientPhone, patMsg)}">WA Patient</a>
+            <a class="btn-wa" style="background:#0d9488;" target="_blank" href="${makeWaLink(dPhone, docMsg)}">WA Doctor</a>
+            ${bk.repPhone ? `<a class="btn-wa" style="background:#7c3aed;" target="_blank" href="${makeWaLink(bk.repPhone, `Hello ${bk.repName}, Patient ${bk.patientName} booked with ${bk.doctorName} on ${bk.date} using Soul Code ${bk.soulCode}. Status: ${bk.status}. Net Commission: ₹${bk.repNetPayable || 0}`)}">WA Rep</a>` : ""}
+          </div>
+        </div>`;
+      });
+    }, (err) => {
+      bBox.innerHTML = `<p style="color:#dc2626;">Error: ${err.message}</p>`;
+    });
+  } catch (err) {
+    bBox.innerHTML = `<p style="color:#dc2626;">Error: ${err.message}</p>`;
+  }
+};
+
 
     // ==================== ENHANCEMENT MODULES (TABS, CUSTOM FIELDS, RESCHEDULE APPROVAL, CALLS) ====================
     (function enhanceAdminDashboardUI() {
