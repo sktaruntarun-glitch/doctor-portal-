@@ -932,6 +932,7 @@ body {
       const timeText = d.startTime && d.endTime ? `<p>⏰ Timing: ${d.startTime} - ${d.endTime}</p>` : "";
       const addrHtml = d.clinicAddress ? `<p>📍 ${d.clinicAddress}</p>` : "";
       const mapHtml = d.mapLink ? `<a class="btn-map" target="_blank" href="${d.mapLink}">Open in Google Maps</a>` : "";
+      const specialtyHtml = d.specialty ? `<p style="font-size:12px; color:#0f766e; font-weight:600; margin:2px 0;">${d.specialty}</p>` : "";
       
       return `<div class="doc-header">
         <img class="doc-avatar" src="${pic}" onerror="this.src='${DEFAULT_AVATAR}'" alt="Doctor" />
