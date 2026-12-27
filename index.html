@@ -2553,6 +2553,9 @@ bk.doctorPhone = fetchedPhone;
             <div>Schedule: <b>${bk.date}</b> at <b>${bk.timeSlot || ""}</b></div>
             <div>Clinic Fee: <b>${feeDisplay}</b></div>
             <div style="margin-top:4px; font-size:11px; color:#059669;">📸 Take a screenshot of this confirmed slip to show at the clinic.</div>
+            <div style="margin-top:4px; font-size:11px; color:#047857;">
+  ⏰ Note: Please reach the clinic 10–15 minutes before your slot time and check the live queue.
+</div>
           ${(() => {
   const isConfirmed = ["booked", "confirmed"].includes(String(bk.status || "").toLowerCase());
   if (!isConfirmed) return "";
