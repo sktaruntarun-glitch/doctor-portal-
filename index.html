@@ -433,6 +433,7 @@ body {
             <input type="text" id="editName" placeholder="Doctor Name *" />
             <input type="tel" id="editPhone" placeholder="WhatsApp / Contact Number *" />
             <input type="text" id="editSpecialization" placeholder="Specialization / Degree *" />
+            <input type="text" id="editDocSpecialty" placeholder="Specialist in (e.g. Child, Skin, Chronic Disease)" />
             <input type="text" id="editExperience" placeholder="Experience" />
             <input type="text" id="editClinicName" placeholder="Clinic Name *" />
             <input type="text" id="editAddress" placeholder="Clinic Address *" />
@@ -692,6 +693,8 @@ body {
             <input type="text" id="admEditName" placeholder="Doctor Name *" />
             <input type="tel" id="admEditPhone" placeholder="Phone *" />
             <input type="text" id="admEditSpecialization" placeholder="Specialization *" />
+            <input type="text" id="admEditDocSpecialty" placeholder="Specialist in (e.g. Child, Skin, Chronic Disease)" />
+
             <input type="text" id="admEditExperience" placeholder="Experience" />
             <input type="text" id="admEditClinicName" placeholder="Clinic Name *" />
             <input type="text" id="admEditAddress" placeholder="Clinic Address *" />
@@ -1534,6 +1537,7 @@ try {
         document.getElementById("editName").value = currentUserData.name || "";
         document.getElementById("editPhone").value = currentUserData.phone || "";
         document.getElementById("editSpecialization").value = currentUserData.specialization || "";
+        document.getElementById("editDocSpecialty").value = currentUserData.specialty || "";
         document.getElementById("editExperience").value = currentUserData.experience || "";
         document.getElementById("editClinicName").value = currentUserData.clinicName || "";
         document.getElementById("editAddress").value = currentUserData.clinicAddress || "";
@@ -1559,6 +1563,7 @@ try {
       const name = document.getElementById("editName").value.trim();
       const phone = document.getElementById("editPhone").value.trim();
       const specialization = document.getElementById("editSpecialization").value.trim();
+      const specialty = (document.getElementById("editDocSpecialty")?.value || "").trim();
       const experience = document.getElementById("editExperience").value.trim();
       const clinicName = document.getElementById("editClinicName").value.trim();
       const clinicAddress = document.getElementById("editAddress").value.trim();
@@ -1583,7 +1588,7 @@ try {
       }
 
       const updatedObj = {
-        name, phone, specialization, experience, clinicName,
+        name, phone, specialization,specialty, experience, clinicName,
         clinicAddress, mapLink, photoUrl, regNumber, fee,
         followupDays, startTime, endTime, offDays, holidays,
         soulOptIn, soulReqLimit
@@ -3925,6 +3930,8 @@ const address = document.getElementById("recPatientAddress").value.trim();
       document.getElementById("admEditName").value = d.name || "";
       document.getElementById("admEditPhone").value = d.phone || "";
       document.getElementById("admEditSpecialization").value = d.specialization || "";
+      document.getElementById("admEditDocSpecialty").value = d.specialty || "";
+
       document.getElementById("admEditExperience").value = d.experience || "";
       document.getElementById("admEditClinicName").value = d.clinicName || "";
       document.getElementById("admEditAddress").value = d.clinicAddress || "";
@@ -3962,6 +3969,7 @@ const address = document.getElementById("recPatientAddress").value.trim();
         name: document.getElementById("admEditName").value.trim(),
         phone: document.getElementById("admEditPhone").value.trim(),
         specialization: document.getElementById("admEditSpecialization").value.trim(),
+        specialty: (document.getElementById("admEditDocSpecialty")?.value || "").trim(),
         experience: document.getElementById("admEditExperience").value.trim(),
         clinicName: document.getElementById("admEditClinicName").value.trim(),
         clinicAddress: document.getElementById("admEditAddress").value.trim(),
