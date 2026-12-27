@@ -2107,69 +2107,107 @@ return matchText && matchSpec && matchCity;
     };
 
     window.loadPatSlots = async function(docId) {
-      const dateInput = document.getElementById(`date_${docId}`);
-      let dateStr = dateInput.value;
-      if (dateStr > maxFiveDayStr()) {
-        alert("Booking is only available for the next 5 days.");
-        dateInput.value = todayStr();
-        dateStr = todayStr();
-      }
-      const grid = document.getElementById(`grid_${docId}`);
-      document.getElementById(`payBox_${docId}`)?.classList.add("hidden");
+  const dateInput = document.getElementById(`date_${docId}`);
+  let dateStr = dateInput.value;
+  if (dateStr > maxFiveDayStr()) {
+    alert("Booking is only available for the next 5 days.");
+    dateInput.value = todayStr();
+    dateStr = todayStr();
+  }
+  const grid = document.getElementById(`grid_${docId}`);
+  document.getElementById(`payBox_${docId}`)?.classList.add("hidden");
+  selectedSlots[docId] = null;
+  grid.innerHTML = "Loading...";
+
+  // Purane dono real-time listeners band karein
+  if (typeof slotAvailUnsub2 === "function") {
+    slotAvailUnsub2();
+    slotAvailUnsub2 = null;
+  }
+
+  let latestDocData = null;
+  let latestBooked = [];
+
+  // Dono updates (Doctor ka band kiya slot + Patient ki booking) milakar grid draw karne wala helper
+  function renderLivePatGrid() {
+    if (!latestDocData) return;
+
+    if (isClinicClosedOnDate(latestDocData, dateStr)) {
       selectedSlots[docId] = null;
-      grid.innerHTML = "Loading...";
+      document.getElementById(`payBox_${docId}`)?.classList.add("hidden");
+      grid.innerHTML = '<p style="grid-column:1/-1; color:#dc2626; font-weight:600; text-align:center; padding:10px;">Clinic is closed on this date (Weekly Off / Holiday).</p>';
+      return;
+    }
 
-      const uSnap = await getDoc(doc(db, "users", docId));
-      const docData = uSnap.data();
-      if (isClinicClosedOnDate(docData, dateStr)) {
-        grid.innerHTML = '<p style="grid-column:1/-1; color:#dc2626; font-weight:600; text-align:center; padding:10px;">Clinic is closed on this date (Weekly Off / Holiday).</p>';
-        return;
+    const unavail = (latestDocData.unavailableSlots || {})[dateStr] || [];
+    const visibleSlots = getDoctorAllowedSlots(latestDocData).filter(sl => !isPastSlotToday(dateStr, sl));
+
+    // Agar patient ne jo slot select kiya tha use doctor ne band ya kisi aur ne book kar liya ho toh selection hata dein
+    if (selectedSlots[docId] && (latestBooked.includes(selectedSlots[docId]) || unavail.includes(selectedSlots[docId]))) {
+      selectedSlots[docId] = null;
+      document.getElementById(`payBox_${docId}`)?.classList.add("hidden");
+    }
+
+    grid.innerHTML = visibleSlots.length === 0
+      ? '<p style="grid-column:1/-1; color:#64748b; text-align:center; padding:10px;">No slots remaining for today.</p>'
+      : "";
+
+    visibleSlots.forEach(slot => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.innerText = slot;
+      btn.className = "slot-btn";
+      if (latestBooked.includes(slot)) {
+        btn.classList.add("slot-booked");
+        btn.disabled = true;
+      } else if (unavail.includes(slot)) {
+        btn.classList.add("slot-unavail");
+        btn.disabled = true;
+      } else {
+        btn.classList.add("slot-avail");
+        if (selectedSlots[docId] === slot) {
+          btn.classList.add("slot-selected");
+        }
+        btn.onclick = () => {
+          grid.querySelectorAll(".slot-btn").forEach(b => b.classList.remove("slot-selected"));
+          btn.classList.add("slot-selected");
+          selectedSlots[docId] = slot;
+        };
       }
+      grid.appendChild(btn);
+    });
+  }
 
-      const unavail = (docData.unavailableSlots || {})[dateStr] || [];
-     // Stop any previous real-time slot listener
-if (typeof slotAvailUnsub2 === "function") {
-  slotAvailUnsub2();
-  slotAvailUnsub2 = null;
-}
-
-const slotQuery2 = query(
-  collection(db, "appointments"),
-  where("doctorId", "==", docId),
-  where("date", "==", dateStr)
-);
-
-slotAvailUnsub2 = onSnapshot(slotQuery2, (bkSnap) => {
-  const booked = [];
-  bkSnap.forEach(b => {
-    const sl = b.data().timeSlot || b.data().time;
-    if (sl && b.data().status !== "Cancelled") booked.push(sl);
+  // Listener 1: Doctor ke unavailableSlots (band/open slots) par live nazar
+  const unsubDoc = onSnapshot(doc(db, "users", docId), (uSnap) => {
+    if (!uSnap.exists()) return;
+    latestDocData = uSnap.data();
+    renderLivePatGrid();
   });
 
-  // === YAHAN LINE 2129 KE BAAD WALA POORA SLOT RENDERING CODE AS IT IS RAHNE DEIN ===
+  // Listener 2: Appointments (booked/cancelled slots) par live nazar
+  const slotQuery2 = query(
+    collection(db, "appointments"),
+    where("doctorId", "==", docId),
+    where("date", "==", dateStr)
+  );
+  const unsubBk = onSnapshot(slotQuery2, (bkSnap) => {
+    const booked = [];
+    bkSnap.forEach(b => {
+      const sl = b.data().timeSlot || b.data().time;
+      if (sl && b.data().status !== "Cancelled") booked.push(sl);
+    });
+    latestBooked = booked;
+    renderLivePatGrid();
+  });
 
+  // Dono listeners ko ek saath cleanup karne ke liye save karein
+  slotAvailUnsub2 = () => {
+    unsubDoc();
+    unsubBk();
+  };
+};
 
-      const visibleSlots = getDoctorAllowedSlots(docData).filter(sl => !isPastSlotToday(dateStr, sl));
-      grid.innerHTML = visibleSlots.length === 0 ? '<p style="grid-column:1/-1; color:#64748b; text-align:center; padding:10px;">No slots remaining for today.</p>' : "";
-      visibleSlots.forEach(slot => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.innerText = slot;
-        btn.className = "slot-btn";
-        if (booked.includes(slot)) { btn.classList.add("slot-booked"); btn.disabled = true; }
-        else if (unavail.includes(slot)) { btn.classList.add("slot-unavail"); btn.disabled = true; }
-        else {
-          btn.classList.add("slot-avail");
-          btn.onclick = () => {
-            grid.querySelectorAll(".slot-btn").forEach(b => b.classList.remove("slot-selected"));
-            btn.classList.add("slot-selected");
-            selectedSlots[docId] = slot;
-          };
-        }
-        grid.appendChild(btn);
-      });
-});  
-    };
 
     async function checkFreeFollowup(patientId, doctorId, targetDateStr, validityDays, patName, patAge, patGender) {
       if (!validityDays || validityDays <= 0) return { isFree: false, lastDate: "" };
@@ -2202,7 +2240,12 @@ slotAvailUnsub2 = onSnapshot(slotQuery2, (bkSnap) => {
       if (!date || !timeSlot) return alert("Please select a Date and a Green Time Slot.");
       if (isPastSlotToday(date, timeSlot)) { alert("This time slot has already passed!"); return loadPatSlots(docId); }
       if (utr.length < 6) return alert("Please enter a valid UPI Transaction ID / UTR Number.");
-
+const docSnapCheck = await getDoc(doc(db, "users", docId));
+const closedNow = ((docSnapCheck.data()?.unavailableSlots || {})[date] || []);
+if (closedNow.includes(timeSlot)) {
+  alert("Sorry! Doctor ne yeh slot abhi band kar diya hai. Kripya doosra slot chunein.");
+  return loadPatSlots(docId);
+}
       const chk = await getDocs(query(collection(db, "appointments"), where("doctorId", "==", docId), where("date", "==", date), where("timeSlot", "==", timeSlot)));
       let already = false;
       chk.forEach(c => { if (c.data().status !== "Cancelled") already = true; });
