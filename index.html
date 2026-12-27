@@ -276,6 +276,7 @@ body {
         <div id="doctorRegFields" class="hidden" style="border-top:1px dashed #cbd5e1; padding-top:10px; margin-top:4px;">
           <div style="font-size:12px; font-weight:700; color:var(--primary); margin-bottom:6px;">Doctor &amp; Clinic Verification Details</div>
           <input type="text" id="specialization" placeholder="Degree / Specialization (e.g. MBBS, MD, BHMS) *" />
+          <input type="text" id="docSpecialty" placeholder="Specialist in (e.g. Child, Skin, Chronic Disease) — Optional" />
           <input type="text" id="experience" placeholder="Experience (e.g. 10 Years)" />
           <input type="text" id="clinicName" placeholder="Clinic / Hospital / Lab Name *" />
           <input type="text" id="clinicAddress" placeholder="Full Clinic Address (Area / Landmark) *" />
@@ -920,10 +921,12 @@ body {
       const timeText = d.startTime && d.endTime ? `<p>⏰ Timing: ${d.startTime} - ${d.endTime}</p>` : "";
       const addrHtml = d.clinicAddress ? `<p>📍 ${d.clinicAddress}</p>` : "";
       const mapHtml = d.mapLink ? `<a class="btn-map" target="_blank" href="${d.mapLink}">Open in Google Maps</a>` : "";
+      const specialtyHtml = d.specialty ? `<p style="font-size:12px; color:#0f766e; font-weight:600; margin:2px 0;">Specialist: ${d.specialty}</p>` : "";
       return `<div class="doc-header">
         <img class="doc-avatar" src="${pic}" onerror="this.src='${DEFAULT_AVATAR}'" alt="Doctor" />
         <div>
           <h3 style="margin:0 0 3px;">${d.name} <span class="badge ${d.approved ? "badge-approved" : "badge-pending"}">${d.approved ? "Verified" : "Pending"}</span></h3>
+          ${specialtyHtml}
           <p>${d.specialization}${expText} • ${d.clinicName}</p>
           <p><strong>Clinic Fee: ₹${d.fee}</strong>${followText}</p>
           ${timeText}
@@ -1037,7 +1040,8 @@ const subscriptionExpiry = trialExpiry.toISOString().split("T")[0];
 
           await addDoc(collection(db, "users"), {
             name, phone, email, role: "doctor",
-            specialization, experience, clinicName, clinicAddress,city: clinicCity,
+            specialization,specialty: (document.getElementById("docSpecialty")?.value || "").trim(),
+ experience, clinicName, clinicAddress,city: clinicCity,
             mapLink, photoUrl, regNumber, fee, followupDays: 15,
             startTime: "9:00 AM", endTime: "8:00 PM", offDays: [], holidays: "",
             approved: false, unavailableSlots: {},
@@ -2488,6 +2492,11 @@ async function loadPatientBookings() {
             <div>Schedule: <b>${bk.date}</b> at <b>${bk.timeSlot || ""}</b></div>
             <div>Clinic Fee: <b>${feeDisplay}</b></div>
             <div style="margin-top:4px; font-size:11px; color:#059669;">📸 Take a screenshot of this confirmed slip to show at the clinic.</div>
+            ${bk.doctorPhone ? `<div style="margin-top:8px;">
+  <a href="tel:${bk.doctorPhone}" style="display:inline-block; background:#0d9488; color:#fff; padding:6px 12px; border-radius:6px; text-decoration:none; font-size:12px; font-weight:600;">
+    📞 Call Clinic
+  </a>
+</div>` : ""}
           </div>`;
         }
         const liveQueueHtml = await window.getPatientQueueText(bk);
