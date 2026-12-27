@@ -2544,11 +2544,21 @@ async function loadPatientBookings() {
             <div>Schedule: <b>${bk.date}</b> at <b>${bk.timeSlot || ""}</b></div>
             <div>Clinic Fee: <b>${feeDisplay}</b></div>
             <div style="margin-top:4px; font-size:11px; color:#059669;">📸 Take a screenshot of this confirmed slip to show at the clinic.</div>
-            ${bk.doctorPhone ? `<div style="margin-top:8px;">
-  <a href="tel:${bk.doctorPhone}" style="display:inline-block; background:#0d9488; color:#fff; padding:6px 12px; border-radius:6px; text-decoration:none; font-size:12px; font-weight:600;">
-    📞 Call Clinic
-  </a>
-</div>` : ""}
+          ${(() => {
+  const isConfirmed = ["booked", "confirmed"].includes(String(bk.status || "").toLowerCase());
+  if (!isConfirmed) return "";
+
+  const docObj = (typeof allDoctors !== "undefined" && Array.isArray(allDoctors))
+    ? allDoctors.find(d => d.id === bk.doctorId || d.uid === bk.doctorId || d.name === bk.doctorName)
+    : null;
+  const clinicPhone = bk.doctorPhone || (docObj && (docObj.phone || docObj.clinicPhone)) || "";
+
+  return clinicPhone ? `<div style="margin-top:8px;">
+    <a href="tel:${clinicPhone}" style="display:inline-block; background:#0d9488; color:#fff; padding:6px 12px; border-radius:6px; text-decoration:none; font-size:12px; font-weight:600;">
+      📞 Call Clinic: ${clinicPhone}
+    </a>
+  </div>` : "";
+})()}
           </div>`;
         }
         const liveQueueHtml = await window.getPatientQueueText(bk);
