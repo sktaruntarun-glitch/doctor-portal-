@@ -268,11 +268,10 @@ body {
           <input type="tel" id="phone" placeholder="10-Digit Mobile / WhatsApp Number *" maxlength="10" />
         </div>
 
-        <div id="emailPassWrap" class="hidden">
-          <input type="email" id="email" placeholder="Registered Email Address *" />
-          <input type="password" id="password" placeholder="Password *" />
-        </div>
-
+      <div id="emailPassWrap" class="hidden">
+  <input type="email" id="email" placeholder="Registered Email Address *" onkeydown="if(event.key==='Enter'){event.preventDefault(); handleAuth();}" />
+  <input type="password" id="password" placeholder="Password *" onkeydown="if(event.key==='Enter'){event.preventDefault(); handleAuth();}" />
+</div>
         <!-- Doctor Registration Fields -->
         <div id="doctorRegFields" class="hidden" style="border-top:1px dashed #cbd5e1; padding-top:10px; margin-top:4px;">
           <div style="font-size:12px; font-weight:700; color:var(--primary); margin-bottom:6px;">Doctor &amp; Clinic Verification Details</div>
