@@ -438,7 +438,15 @@ body {
             <input type="text" id="editClinicName" placeholder="Clinic Name *" />
             <input type="text" id="editAddress" placeholder="Clinic Address *" />
             <input type="url" id="editMapLink" placeholder="Google Maps Link" />
-            <input type="url" id="editPhotoUrl" placeholder="Photo URL" />
+           <div style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
+  <input type="url" id="editPhotoUrl" placeholder="Photo URL (ya Upload karein)" style="flex:1; margin:0;" />
+  <label style="margin:0; padding:8px 10px; background:#2563eb; color:#fff; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">
+    📷 Upload
+    <input type="file" accept="image/*" style="display:none;" onchange="window.uploadDoctorPhoto(this, 'editPhotoUrl', 'editPhotoStatus')" />
+  </label>
+</div>
+<div id="editPhotoStatus" style="font-size:11px; color:#0f766e; margin-bottom:6px;"></div>
+
             <input type="text" id="editRegNumber" placeholder="Registration Number *" />
             <div style="display:flex; gap:6px;">
               <div style="flex:1;"><label>Consultation Fee (₹)</label><input type="number" id="editFee" /></div>
@@ -1601,6 +1609,44 @@ try {
       toggleEditProfile();
       alert("Profile and Clinic Timing updated successfully!");
     };
+window.uploadDoctorPhoto = async function(input, targetUrlId, statusId) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+
+  const statusEl = document.getElementById(statusId);
+  if (statusEl) {
+    statusEl.style.color = "#2563eb";
+    statusEl.textContent = "Uploading photo...";
+  }
+
+  try {
+    const formData = new FormData();
+    formData.append("image", file);
+
+    const res = await fetch("https://api.imgbb.com/1/upload?key=68001ef6f6a90517d3b263ef5e32e8b5", {
+      method: "POST",
+      body: formData
+    });
+    const data = await res.json();
+
+    if (data && data.success && data.data && data.data.url) {
+      document.getElementById(targetUrlId).value = data.data.url;
+      if (statusEl) {
+        statusEl.style.color = "#15803d";
+        statusEl.textContent = "✅ Photo uploaded! Ab 'Save Profile' dabayein.";
+      }
+    } else {
+      throw new Error("Upload failed");
+    }
+  } catch (err) {
+    if (statusEl) {
+      statusEl.style.color = "#dc2626";
+      statusEl.textContent = "❌ Upload fail ho gaya. Dobara try karein.";
+    }
+  } finally {
+    input.value = "";
+  }
+};
 
     // ==================== SOUL CODE & SETTLEMENT ====================
     function generateUniqueSoulCode(repName) {
