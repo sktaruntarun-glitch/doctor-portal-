@@ -709,6 +709,8 @@ body {
             <input type="text" id="admEditCity" placeholder="City (e.g. Patna, Gaya)" />
             <input type="url" id="admEditMapLink" placeholder="Map Link" />
             <input type="url" id="admEditPhotoUrl" placeholder="Photo URL" />
+            <input type="url" id="admEditClinicVideo" placeholder="Clinic Video YouTube Link (Optional)" />
+
             <input type="text" id="admEditRegNumber" placeholder="Reg Number *" />
             <div style="display:flex; gap:6px;">
               <div style="flex:1;"><label>Fee (₹)</label><input type="number" id="admEditFee" /></div>
@@ -2538,13 +2540,19 @@ async function loadPatientBookings() {
           </div>`;
         } else if (bk.status === "Booked") {
           let fetchedPhone = bk.doctorPhone || "";
-if (!fetchedPhone && bk.doctorId) {
+let fetchedVideo = bk.clinicVideoUrl || "";
+if ((!fetchedPhone || !fetchedVideo) && bk.doctorId) {
   try {
     const dSnap = await getDoc(doc(db, "users", bk.doctorId));
-    if (dSnap.exists()) fetchedPhone = dSnap.data().phone || "";
+    if (dSnap.exists()) {
+      const dData = dSnap.data();
+      if (!fetchedPhone) fetchedPhone = dData.phone || "";
+      if (!fetchedVideo) fetchedVideo = dData.clinicVideoUrl || "";
+    }
   } catch (e) {}
 }
 bk.doctorPhone = fetchedPhone;
+bk.clinicVideoUrl = fetchedVideo;
 
           slipBanner = `<div style="margin-top:8px; padding:10px; background:#ecfdf5; border:1.5px solid #10b981; border-radius:8px; font-size:12px; color:#065f46;">
             <div style="font-weight:700; font-size:13px; color:#047857; margin-bottom:3px;">✅ Confirmed Appointment Slip (Token #${token})</div>
@@ -2567,6 +2575,11 @@ bk.doctorPhone = fetchedPhone;
     </a>
   </div>` : "";
 })()}
+${bk.clinicVideoUrl ? `<div style="margin-top:6px;">
+  <a href="${bk.clinicVideoUrl}" target="_blank" rel="noopener" style="display:inline-block; background:#dc2626; color:#fff; padding:6px 12px; border-radius:6px; text-decoration:none; font-size:12px; font-weight:600;">
+    ▶️ Watch Clinic Video
+  </a>
+</div>` : ""}
           </div>`;
         }
         const liveQueueHtml = await window.getPatientQueueText(bk);
@@ -4003,6 +4016,7 @@ const address = document.getElementById("recPatientAddress").value.trim();
       document.getElementById("admEditCity").value = d.city || "";
       document.getElementById("admEditMapLink").value = d.mapLink || "";
       document.getElementById("admEditPhotoUrl").value = d.photoUrl || "";
+      document.getElementById("admEditClinicVideo").value = d.clinicVideoUrl || "";
       document.getElementById("admEditRegNumber").value = d.regNumber || "";
       document.getElementById("admEditFee").value = d.fee || "";
       document.getElementById("admEditFollowupDays").value = d.followupDays ?? 15;
@@ -4041,6 +4055,7 @@ const address = document.getElementById("recPatientAddress").value.trim();
         city: document.getElementById("admEditCity").value.trim().toUpperCase(),
         mapLink: document.getElementById("admEditMapLink").value.trim(),
         photoUrl: document.getElementById("admEditPhotoUrl").value.trim(),
+        clinicVideoUrl: document.getElementById("admEditClinicVideo").value.trim(),
         regNumber: document.getElementById("admEditRegNumber").value.trim(),
         fee: document.getElementById("admEditFee").value.trim(),
         followupDays: Number(document.getElementById("admEditFollowupDays").value || 0),
