@@ -2170,6 +2170,26 @@ return matchText && matchSpec && matchCity;
               <div style="font-size:12px; font-weight:600; margin-top:6px;">UPI ID: ${ADMIN_UPI_ID}</div>
               <a href="${upiLink}" class="btn-wa" style="margin:6px 0; background:#1d63dc;">Pay ₹${BOOKING_FEE} via UPI App</a>
               <input type="text" id="utr_${info.id}" placeholder="12-Digit UPI Transaction ID / UTR No." maxlength="20" style="text-align:center;" />
+              ${(info.providerType && info.providerType !== "opd" && Array.isArray(info.services) && info.services.length) ? `
+  <div style="background:#eff6ff; border:1px solid #93c5fd; border-radius:8px; padding:8px; margin:8px 0;">
+    <div style="font-size:12px; font-weight:700; color:#1e40af; margin-bottom:6px;">Select Tests / Services:</div>
+    <div id="patServices_${info.id}" style="display:flex; flex-direction:column; gap:5px;">
+      ${info.services.map((s) => `
+        <label style="display:flex; justify-content:space-between; align-items:center; font-size:12px; background:#fff; padding:5px 8px; border-radius:6px; border:1px solid #bfdbfe; cursor:pointer;">
+          <span style="display:flex; align-items:center; gap:6px;">
+            <input type="checkbox" class="pat-svc-cb-${info.id}" value="${s.name}" data-price="${s.price}" onchange="calcPatServiceTotal('${info.id}')" style="width:auto; margin:0;" />
+            <b>${s.name}</b>
+          </span>
+          <span style="font-weight:700; color:#0f766e;">₹${s.price}</span>
+        </label>
+      `).join("")}
+    </div>
+    <div id="patServiceTotal_${info.id}" style="margin-top:6px; font-size:13px; font-weight:800; color:#1e3a8a; text-align:right;">
+      Total: ₹0
+    </div>
+  </div>
+` : ""}
+
               <button type="button" class="btn-success" style="width:100%; padding:10px; font-size:14px;" onclick="bookSlot('${info.id}')">Verify &amp; Confirm Appointment</button>
             </div>
           </div>`;
@@ -2311,11 +2331,26 @@ return matchText && matchSpec && matchCity;
       const diffDays = Math.floor((new Date(Number(p2[0]), Number(p2[1]) - 1, Number(p2[2])) - new Date(Number(p1[0]), Number(p1[1]) - 1, Number(p1[2]))) / 86400000);
       return { isFree: diffDays >= 0 && diffDays <= validityDays, lastDate: latestCompletedDate };
     }
+window.calcPatServiceTotal = (docId) => {
+  const cbs = document.querySelectorAll(`.pat-svc-cb-${docId}:checked`);
+  let total = 0;
+  cbs.forEach(cb => total += Number(cb.dataset.price || 0));
+  const totalEl = document.getElementById(`patServiceTotal_${docId}`);
+  if (totalEl) totalEl.innerText = `Total: ₹${total}`;
+  return total;
+};
 
     window.bookSlot = async function(docId) {
       const date = document.getElementById(`date_${docId}`).value;
       const timeSlot = selectedSlots[docId];
       const utr = (document.getElementById(`utr_${docId}`).value || "").trim();
+      const svcCbs = document.querySelectorAll(`.pat-svc-cb-${docId}:checked`);
+const selectedServices = Array.from(svcCbs).map(cb => ({ name: cb.value, price: Number(cb.dataset.price || 0) }));
+const selectedServicesTotal = selectedServices.reduce((sum, s) => sum + s.price, 0);
+if (document.getElementById(`patServices_${docId}`) && selectedServices.length === 0) {
+  return alert("Please select at least one Test / Service.");
+}
+
       if (!date || !timeSlot) return alert("Please select a Date and a Green Time Slot.");
       if (isPastSlotToday(date, timeSlot)) { alert("This time slot has already passed!"); return loadPatSlots(docId); }
       if (utr.length < 6) return alert("Please enter a valid UPI Transaction ID / UTR Number.");
@@ -2394,6 +2429,8 @@ try {
       fee: applicableDocFee, originalFee: Number(docInfo.fee || 0),
       isFollowupFree: followRes.isFree, followupNote: feeNote,
       bookingFee: BOOKING_FEE, utrNumber: utr,
+      selectedServices: selectedServices || [],
+selectedServicesTotal: selectedServicesTotal || 0,
       patientId: currentUserData.uid, patientName: patNameInput,
       patientPhone: currentUserData.phone || "", patientAddress: patAddr,
       patientAge: patAge, patientGender: patGender, patientWeight: patWeight,
