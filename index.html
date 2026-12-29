@@ -2464,7 +2464,7 @@ selectedServicesTotal: selectedServicesTotal || 0,
 ` : ""}
 
         <div style="font-size:12px; color:#0f294a; margin-top:4px;">Online Booking Fee: <strong>₹${BOOKING_FEE} Paid</strong> (UTR: ${utr})</div>
-        <div style="font-size:12px; color:#b45309; font-weight:600; margin-top:2px;">Clinic Consultation Fee: ${feeNote}</div>
+        <div style="font-size:12px; color:#b45309; font-weight:600; margin-top:2px;">${isDiagnostic ? "Tests / Service Fee" : "Clinic Consultation Fee"}: ${feeNote}</div>
         <div style="font-size:11px; color:#475569; margin-top:5px;">Please take a screenshot of this slip to show at the clinic.</div>`;
       loadPatSlots(docId);
       loadPatientBookings();
@@ -2627,7 +2627,8 @@ bk.clinicVideoUrl = fetchedVideo;
             <div>Patient: <b>${bk.patientName}</b> ${bk.patientAge ? `(${bk.patientAge}y${bk.patientGender ? ", " + bk.patientGender : ""})` : ""}</div>
             <div>Doctor: <b>${bk.doctorName}</b> ${bk.clinicName ? `• ${bk.clinicName}` : ""}</div>
             <div>Schedule: <b>${bk.date}</b> at <b>${bk.timeSlot || ""}</b></div>
-            <div>Clinic Fee: <b>${feeDisplay}</b></div>
+          <div>${(bk.selectedServices && bk.selectedServices.length) ? "Tests / Service Fee" : "Clinic Fee"}: <b>${feeDisplay}</b></div>
+
             <div style="margin-top:4px; font-size:11px; color:#059669;">📸 Take a screenshot of this confirmed slip to show at the clinic.</div>
             <div style="margin-top:4px; font-size:11px; color:#047857;">
   ⏰ Note: Please reach the clinic 10–15 minutes before your slot time and check the live queue.
@@ -2663,7 +2664,7 @@ ${bk.clinicVideoUrl ? `<div style="margin-top:6px;">
           <strong>${bk.doctorName}</strong> ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
           <p style="margin:4px 0; font-size:12px; color:#334155;">Patient: <b>${bk.patientName}</b></p>
           <p>${bk.clinicName ? bk.clinicName + " • " : ""}Date: ${bk.date} ${bk.timeSlot ? "• Time: <b>" + bk.timeSlot + "</b>" : ""}</p>
-          <p style="font-size:12px; color:#0f294a;">Clinic Fee: <b>${feeDisplay}</b> ${bk.bookingFee ? "• Booking Fee: ₹" + bk.bookingFee : ""}</p>
+      <p style="font-size:12px; color:#0f294a;">${(bk.selectedServices && bk.selectedServices.length) ? "Tests / Service Fee" : "Clinic Fee"}: <b>${feeDisplay}</b> ${bk.bookingFee ? "• Booking Fee: ₹" + bk.bookingFee : ""}</p>
           ${slipBanner}
           ${liveQueueHtml}
           ${reportBtn}
@@ -2752,7 +2753,8 @@ ${bk.clinicVideoUrl ? `<div style="margin-top:6px;">
 
             <p>Date: ${bk.date} ${bk.timeSlot || bk.time ? "• Time: <b>" + (bk.timeSlot || bk.time) + "</b>" : ""}</p>
             ${healthHtml}
-            <p style="font-size:12px; color:#15803d;">Clinic Fee: <b>${feeDisplay}</b></p>
+         <p style="font-size:12px; color:#15803d;">${(bk.selectedServices && bk.selectedServices.length) ? "Tests / Service Fee" : "Clinic Fee"}: <b>${feeDisplay}</b></p>
+
             ${bk.soulCode ? `<p style="font-size:11px; color:#1e3a8a; background:#eff6ff; padding:4px 7px; border-radius:5px; margin-top:4px;">Soul Code: <b>${bk.soulCode}</b> (${bk.repName}) • Rep Comm: <b>₹${bk.repGrossComm || 0}</b> • Platform Service Fee (Doc): <b>₹${bk.adminFromDoc || 0}</b></p>` : ""}
             ${bk.status !== "Completed" && bk.status !== "Cancelled" ? `
             <div class="btn-row">
@@ -4653,8 +4655,9 @@ if (docPhone && confirm(`Plan approved! Active: ${newPlan} till ${newExpiry}.\n\
         const token = (bk.token || bk.id.slice(-5)).toUpperCase();
         const feeDisplay = bk.followupNote ? bk.followupNote : `₹${bk.fee || 0}`;
         const sl = bk.timeSlot || bk.time || "";
-        const patMsg = `Hello ${bk.patientName}, your appointment with ${bk.doctorName} on ${bk.date} (${sl}) (Token #${token}) is updated. Status: *${bk.status}*. Clinic Fee: ${feeDisplay}`;
-        const docMsg = `Hello ${bk.doctorName}, appointment for Patient *${bk.patientName}* (Token #${token}) on Date: ${bk.date} (${sl}) is *${bk.status}*. Clinic Fee: ${feeDisplay}`;
+        const patMsg = `Hello ${bk.patientName}, your appointment with ${bk.doctorName} on ${bk.date} (${sl}) (Token #${token}) is updated. Status: *${bk.status}*. ${(bk.selectedServices && bk.selectedServices.length) ? "Tests / Service Fee" : "Clinic Fee"}: ${feeDisplay}`;
+const docMsg = `Hello ${bk.doctorName}, appointment for Patient *${bk.patientName}* (Token #${token}) on Date: ${bk.date} (${sl}) is *${bk.status}*. ${(bk.selectedServices && bk.selectedServices.length) ? "Tests / Service Fee" : "Clinic Fee"}: ${feeDisplay}`;
+
         const dPhone = docPhones[bk.doctorId] || "";
         const verifyBtn = bk.status === "Pending Verification"
           ? `<button type="button" class="btn-primary" style="width:auto; padding:7px 11px; font-size:12px;" onclick="updateBookingStatus('${bk.id}','Booked','admin')">Verify &amp; Book</button>`
@@ -4664,7 +4667,8 @@ if (docPhone && confirm(`Plan approved! Active: ${newPlan} till ${newExpiry}.\n\
           <strong>${bk.patientName}</strong> → ${bk.doctorName} ${statusBadgeHtml(bk.status)} <span class="badge" style="background:#f1f5f9; color:#334155;">Token #${token}</span>
           <p>Date: ${bk.date} ${sl ? "(" + sl + ")" : ""}</p>
           ${bk.labReportUrl ? `<p style="margin:6px 0;"><a href="${bk.labReportUrl}" target="_blank" style="display:inline-block; padding:6px 12px; background:#16a34a; color:#fff; border-radius:6px; text-decoration:none; font-size:12px; font-weight:600;">👁 View Report</a></p>` : ""}
-<p style="font-size:12px; color:#0f294a;">Booking Fee: <b>₹${bk.bookingFee || 0}</b> ${bk.utrNumber ? `(UTR: <b><span style="pointer-events:none; text-decoration:none; color:inherit;">${String(bk.utrNumber).replace(/(\d{4})/g, '$1&#8203;')}</span></b>)` : ""} • Clinic Fee: <b>${feeDisplay}</b></p>
+<p style="font-size:12px; color:#0f294a;">Booking Fee: <b>₹${bk.bookingFee || 0}</b> ${bk.utrNumber ? `(UTR: <b><span style="pointer-events:none; text-decoration:none; color:inherit;">${String(bk.utrNumber).replace(/(\d{4})/g, '$1&#8203;')}</span></b>)` : ""} • ${(bk.selectedServices && bk.selectedServices.length) ? "Tests / Service Fee" : "Clinic Fee"}: <b>${feeDisplay}</b></p>
+
           ${bk.soulCode ? `<p style="font-size:11px; color:#854d0e; background:#fefce8; padding:4px 7px; border-radius:5px; margin-top:4px;">Soul Code: <b>${bk.soulCode}</b> (${bk.repName}) • Rep Net: <b>₹${bk.repNetPayable || 0}</b> • Platform Fee: <b>₹${(bk.adminFromDoc || 0) + (bk.adminFromRep || 0)}</b></p>` : ""}
           <div class="btn-row">
             ${verifyBtn}
