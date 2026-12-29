@@ -2378,12 +2378,16 @@ if (closedNow.includes(timeSlot)) {
       const patSymptoms = (document.getElementById(`patSymptoms_${docId}`)?.value || "").trim();
 
       const followRes = await checkFreeFollowup(currentUserData.uid, docId, date, validityDays, patNameInput, patAge, patGender);
-      const applicableDocFee = followRes.isFree ? 0 : Number(docInfo.fee || 0);
-      const feeNote = followRes.isFree
-        ? `₹0 (Free Follow-up for ${patNameInput} - Valid within ${validityDays} days of visit on ${followRes.lastDate})`
-        : `₹${applicableDocFee} (To be paid at Clinic)`;
-
-      const condList = [];
+     const isDiagnostic = docInfo.providerType && docInfo.providerType !== "opd";
+const applicableDocFee = isDiagnostic
+  ? selectedServicesTotal
+  : (followRes.isFree ? 0 : Number(docInfo.fee || 0));
+const feeNote = isDiagnostic
+  ? `₹${selectedServicesTotal} (${selectedServices.map(s => s.name).join(", ")})`
+  : (followRes.isFree
+    ? `₹0 (Free Follow-up for ${patNameInput} - Valid within ${validityDays} days of visit on ${followRes.lastDate})`
+    : `₹${applicableDocFee} (To be paid at Clinic)`);
+const condList = [];
       document.querySelectorAll(`#patCondWrap_${docId} input[type="checkbox"]:checked`).forEach(cb => condList.push(cb.value));
       if (patOtherCond) condList.push(patOtherCond);
 
@@ -2453,6 +2457,12 @@ selectedServicesTotal: selectedServicesTotal || 0,
       banner.innerHTML = `<div style="font-size:15px; font-weight:700; color:#15803d;">Appointment Submitted (Payment Verification Pending)</div>
         <div style="font-size:13px; color:#1e293b; margin-top:4px;">Token: <strong>#${token}</strong> • ${docInfo.name} (${docInfo.clinicName})</div>
         <div style="font-size:13px; color:#1e293b;">Date: <strong>${date}</strong> • Time: <strong>${timeSlot}</strong></div>
+        ${(selectedServices && selectedServices.length) ? `
+  <div style="font-size:13px; color:#1e40af; font-weight:700; margin-top:4px;">
+    Tests: ${selectedServices.map(s => `${s.name} (₹${s.price})`).join(", ")} • Total: ₹${selectedServicesTotal}
+  </div>
+` : ""}
+
         <div style="font-size:12px; color:#0f294a; margin-top:4px;">Online Booking Fee: <strong>₹${BOOKING_FEE} Paid</strong> (UTR: ${utr})</div>
         <div style="font-size:12px; color:#b45309; font-weight:600; margin-top:2px;">Clinic Consultation Fee: ${feeNote}</div>
         <div style="font-size:11px; color:#475569; margin-top:5px;">Please take a screenshot of this slip to show at the clinic.</div>`;
