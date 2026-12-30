@@ -1235,7 +1235,7 @@ window.submitDoctorSubscriptionUtr = async function() {
       try {
         await sendPasswordResetEmail(auth, email);
         msg.style.color = "#16a34a";
-        msg.innerText = `Password reset link ${email} par bhej diya gaya hai! (Spam folder bhi check karein)`;
+        msg.innerText = `Password reset link has been sent to ${email}! (Please check your spam folder too)`;
       } catch (e) {
         msg.style.color = "#dc2626";
         msg.innerText = e.message;
@@ -1253,7 +1253,7 @@ window.submitDoctorSubscriptionUtr = async function() {
       try {
         await sendPasswordResetEmail(auth, email);
         msg.style.color = "#16a34a";
-        msg.innerText = `Password reset link ${email} par bhej diya gaya hai! (Spam folder bhi check karein)`;
+        msg.innerText = `Password reset link has been sent to ${email}! (Please check your spam folder too)`;
       } catch (e) {
         msg.style.color = "#dc2626";
         msg.innerText = e.message;
