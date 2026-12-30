@@ -1247,7 +1247,7 @@ window.submitDoctorSubscriptionUtr = async function() {
       const msg = document.getElementById("messageBox");
       if (!email || !email.includes("@")) {
         msg.style.color = "#dc2626";
-        msg.innerText = "Pehle upar Email box mein apna registered Email ID likhein.";
+        msg.innerText = "Please enter your registered Email ID in the Email box above first.";
         return;
       }
       try {
