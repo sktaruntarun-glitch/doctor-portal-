@@ -3009,10 +3009,10 @@ ${(bk.selectedServices && bk.selectedServices.length) ? `<p style="font-size:11p
       if (!dateInput || !grid || !recDocData) return;
 
       const today = todayStr(), maxAllowed = maxFiveDayStr();
-      dateInput.min = today;
+      // dateInput.min = today;
       dateInput.max = maxAllowed;
       let dateStr = dateInput.value;
-      if (!dateStr || dateStr < today || dateStr > maxAllowed) {
+      if (!dateStr || dateStr > maxAllowed) {
         dateInput.value = today;
         dateStr = today;
       }
@@ -3057,6 +3057,8 @@ ${(bk.selectedServices && bk.selectedServices.length) ? `<p style="font-size:11p
 
     window.bookReceptionAppointment = async function() {
       const date = document.getElementById("recBookingDate").value;
+      if (date < todayStr()) return alert("Cannot book walk-in appointment for a past date.");
+
       const time = document.getElementById("recSelectedTime").value;
       const patientName = document.getElementById("recPatientName").value.trim();
       const patientPhone = document.getElementById("recPatientPhone").value.replace(/\D/g, "").slice(-10);
