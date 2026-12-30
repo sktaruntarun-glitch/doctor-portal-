@@ -508,7 +508,7 @@ body {
                 <option value="ALL">All Status</option>
                 <option value="BOOKED">Booked</option>
                 <option value="COMPLETED">Completed</option>
-                <option value="CANCELLED">Cancelled</option>
+                
               </select>
             </div>
             <div id="doctorBookings"></div>
@@ -2781,16 +2781,19 @@ ${(bk.selectedServices && bk.selectedServices.length) ? `<p style="font-size:11p
       if (!box) return;
       const q = (document.getElementById("docPatientSearchInput")?.value || "").trim().toLowerCase();
       const st = document.getElementById("docBookingStatusFilter")?.value || "ALL";
-      Array.from(box.children).forEach(card => {
+    Array.from(box.children).forEach(card => {
         const txt = card.innerText.toLowerCase();
+        const isCancelled = /\bcancelled\b/i.test(card.innerText);
+        if (isCancelled) {
+          card.style.display = "none";
+          return;
+        }
         let matchStatus = true;
         if (st === "BOOKED") matchStatus = /\bbooked\b/i.test(card.innerText);
         else if (st === "COMPLETED") matchStatus = /\bcompleted\b/i.test(card.innerText);
-        else if (st === "CANCELLED") matchStatus = /\bcancelled\b/i.test(card.innerText);
         card.style.display = (!q || txt.includes(q)) && matchStatus ? "" : "none";
       });
     };
-
     window.openRescheduleBox = async function(bkId, docId, currDate, roleView) {
       const box = document.getElementById(`resBox_${roleView}_${bkId}`);
       if (!box) return;
