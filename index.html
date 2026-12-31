@@ -708,6 +708,19 @@ body {
     </div>
   </div>
 </details>
+        <!-- Onboarding Partners (Admin Management) -->
+        <div id="adminPartnersSection" class="card">
+          <h3 style="margin-top:0; font-size:15px;">Onboarding Partners</h3>
+          <div style="display:grid; gap:8px; margin-bottom:12px;">
+            <input type="text" id="newPartnerName" placeholder="Partner Full Name *" />
+            <input type="tel" id="newPartnerPhone" placeholder="10-Digit Mobile Number *" />
+            <input type="text" id="newPartnerCode" placeholder="Partner Code (e.g. OBP-851) *" />
+            <input type="email" id="newPartnerEmail" placeholder="Login Email *" />
+            <input type="password" id="newPartnerPassword" placeholder="Login Password (min 6 chars) *" />
+            <button type="button" class="btn-primary" onclick="window.createGrowthPartner()">+ Add Onboarding Partner</button>
+          </div>
+          <div id="adminPartnersList" style="font-size:13px; color:#475569;">Loading partners...</div>
+        </div>
 
         <!-- Registered Doctors -->
         <div class="card">
@@ -4867,14 +4880,16 @@ ${(bk.selectedServices && bk.selectedServices.length) ? `<p style="font-size:11p
             <button type="button" class="admin-tab-btn ${activeAdminTab === "appointments" ? "active" : ""}" onclick="switchAdminTab('appointments')">Appointments &amp; UTR</button>
             <button type="button" class="admin-tab-btn ${activeAdminTab === "slots" ? "active" : ""}" onclick="switchAdminTab('slots')">Live Slots</button>
             <button type="button" class="admin-tab-btn ${activeAdminTab === "settings" ? "active" : ""}" onclick="switchAdminTab('settings')">Admin UPI &amp; Alerts</button>
+                        <button type="button" class="admin-tab-btn ${activeAdminTab === "partners" ? "active" : ""}" onclick="switchAdminTab('partners')">Partners</button>
           </div>
         `;
-
            let currentGroup = "settings";
         Array.from(container.children).forEach(child => {
           if (child.id === "adminModernNav" || child.tagName === "SCRIPT" || child.tagName === "STYLE") return;
           const txt = child.textContent || "";
           if (txt.includes("Registered Doctors")) currentGroup = "doctors";
+                    else if (txt.includes("Onboarding Partners")) currentGroup = "partners";
+
           else if (txt.includes("Live Slot Monitor")) currentGroup = "slots";
           else if (txt.includes("All Appointments")) currentGroup = "appointments";
           child.classList.toggle("admin-section-hidden", currentGroup !== activeAdminTab);
