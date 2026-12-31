@@ -741,6 +741,8 @@ body {
             <input type="text" id="newPartnerCode" placeholder="Partner Code (e.g. OBP-851) *" />
             <input type="email" id="newPartnerEmail" placeholder="Login Email *" />
             <input type="password" id="newPartnerPassword" placeholder="Login Password (min 6 chars) *" />
+                        <input type="text" id="newPartnerUpi" placeholder="UPI ID for Payout (e.g. name@upi)" />
+
             <button type="button" class="btn-primary" onclick="window.createGrowthPartner()">+ Add Onboarding Partner</button>
           </div>
           <div id="adminPartnersList" style="font-size:13px; color:#475569;">Loading partners...</div>
@@ -1481,9 +1483,13 @@ window.submitDoctorSubscriptionUtr = async function() {
         loadDoctors();
         loadPatientBookings();
       } else if (d.role === "growth_partner") {
+          if (d.active === false) {
+            alert("Aapka Onboarding Partner account filhal Admin dwara HOLD par rakha gaya hai.");
+            await signOut(auth);
+            return;
+          }
           showDashboardShell(d.name, "PARTNER", "partnerDashboard");
           if (window.loadPartnerDashboard) window.loadPartnerDashboard(d);
-
       } else if (d.role === "doctor") {
         window.currentDoctorId = user.uid;
         populateTimeDropdowns();
@@ -3865,16 +3871,17 @@ const defMed = hasTests ? Number(b.medicineAmount || testSum || b.fee || 0) : Nu
       `);
       win.document.close();
     };
-          // --- SECURE ONBOARDING PARTNER MANAGEMENT ---
+      // --- SECURE ONBOARDING PARTNER MANAGEMENT (WITH UPI, HOLD & REMOVE) ---
       window.createGrowthPartner = async function() {
         const name = (document.getElementById("newPartnerName")?.value || "").trim();
         const phone = (document.getElementById("newPartnerPhone")?.value || "").trim();
         const code = (document.getElementById("newPartnerCode")?.value || "").trim().toUpperCase();
         const email = (document.getElementById("newPartnerEmail")?.value || "").trim().toLowerCase();
         const password = (document.getElementById("newPartnerPassword")?.value || "").trim();
+        const upiId = (document.getElementById("newPartnerUpi")?.value || "").trim();
 
         if (!name || !phone || !code || !email || password.length < 6) {
-          alert("Please fill all fields. Password must be at least 6 characters.");
+          alert("Please fill all required fields. Password must be at least 6 characters.");
           return;
         }
 
@@ -3887,21 +3894,22 @@ const defMed = hasTests ? Number(b.medicineAmount || testSum || b.fee || 0) : Nu
           await signOut(secAuth);
 
           await setDoc(doc(db, "users", uid), {
-            name, phone, email,
+            name, phone, email, upiId,
             role: "growth_partner",
             partnerCode: code,
+            active: true,
             createdAt: serverTimestamp()
           });
 
           await setDoc(doc(db, "growthPartners", uid), {
-            uid, name, phone, email, code,
+            uid, name, phone, email, code, upiId,
             commissionPerBooking: 2,
             active: true,
             createdAt: serverTimestamp()
           });
 
           alert(`Partner "${name}" (${code}) created successfully!`);
-          ["newPartnerName","newPartnerPhone","newPartnerCode","newPartnerEmail","newPartnerPassword"].forEach(id => {
+          ["newPartnerName","newPartnerPhone","newPartnerCode","newPartnerEmail","newPartnerPassword","newPartnerUpi"].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.value = "";
           });
@@ -3925,9 +3933,29 @@ const defMed = hasTests ? Number(b.medicineAmount || testSum || b.fee || 0) : Nu
           let html = "";
           snap.forEach(d => {
             const p = d.data();
-            html += `<div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; margin-bottom:8px; background:#f8fafc;">
-              <div style="font-weight:700; color:#0f172a;">${p.name || "Partner"} <span style="background:#dbeafe; color:#1e40af; padding:2px 6px; border-radius:4px; font-size:11px;">${p.code || ""}</span></div>
-              <div style="font-size:12px; color:#475569; margin-top:2px;">📞 ${p.phone || ""} • ✉️ ${p.email || ""}</div>
+            const uid = d.id;
+            const isActive = p.active !== false;
+            const safeName = (p.name || "Partner").replace(/'/g, "");
+            html += `<div style="border:1px solid ${isActive ? '#e2e8f0' : '#fcd34d'}; border-radius:8px; padding:10px; margin-bottom:8px; background:${isActive ? '#f8fafc' : '#fffbeb'};">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                <div>
+                  <div style="font-weight:700; color:#0f172a;">
+                    ${p.name || "Partner"}
+                    <span style="background:#dbeafe; color:#1e40af; padding:2px 6px; border-radius:4px; font-size:11px;">${p.code || ""}</span>
+                    ${!isActive ? `<span style="background:#fef3c7; color:#b45309; padding:2px 6px; border-radius:4px; font-size:10px; margin-left:4px;">ON HOLD</span>` : ""}
+                  </div>
+                  <div style="font-size:12px; color:#475569; margin-top:3px;">📞 ${p.phone || ""} • ✉️ ${p.email || ""}</div>
+                  <div style="font-size:12px; color:#0f766e; font-weight:600; margin-top:2px;">💳 UPI: ${p.upiId ? p.upiId : "<span style='color:#94a3b8;'>Not added</span>"}</div>
+                </div>
+                <div style="display:flex; gap:6px; flex-shrink:0;">
+                  <button type="button" onclick="window.toggleHoldPartner('${uid}', ${isActive}, '${safeName}')" style="background:${isActive ? '#fef3c7' : '#dcfce7'}; color:${isActive ? '#b45309' : '#15803d'}; border:1px solid ${isActive ? '#fcd34d' : '#86efac'}; border-radius:6px; padding:5px 8px; font-size:11px; font-weight:700; cursor:pointer;">
+                    ${isActive ? "Hold" : "Activate"}
+                  </button>
+                  <button type="button" onclick="window.removeGrowthPartner('${uid}', '${safeName}')" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:6px; padding:5px 8px; font-size:11px; font-weight:700; cursor:pointer;">
+                    Remove
+                  </button>
+                </div>
+              </div>
             </div>`;
           });
           box.innerHTML = html;
@@ -3936,6 +3964,34 @@ const defMed = hasTests ? Number(b.medicineAmount || testSum || b.fee || 0) : Nu
         }
       };
 
+      window.toggleHoldPartner = async function(uid, currentlyActive, name) {
+        const nextStatus = !currentlyActive;
+        const msg = nextStatus
+          ? `Partner "${name}" ko wapas Activate karna chahte hain?`
+          : `Partner "${name}" ko Hold par daalna chahte hain? (Hold par woh login nahi kar payega)`;
+        if (!confirm(msg)) return;
+        try {
+          await setDoc(doc(db, "growthPartners", uid), { active: nextStatus }, { merge: true });
+          await setDoc(doc(db, "users", uid), { active: nextStatus }, { merge: true });
+          window.loadAdminPartners();
+        } catch (err) {
+          console.error(err);
+          alert("Status update karne mein error aaya: " + (err.message || err));
+        }
+      };
+
+      window.removeGrowthPartner = async function(uid, name) {
+        if (!confirm(`Kya aap partner "${name}" ko permanently remove karna chahte hain?`)) return;
+        try {
+          await deleteDoc(doc(db, "growthPartners", uid));
+          await deleteDoc(doc(db, "users", uid));
+          alert(`Partner "${name}" remove ho gaya!`);
+          window.loadAdminPartners();
+        } catch (err) {
+          console.error(err);
+          alert("Remove karne mein error aaya: " + (err.message || err));
+        }
+      };
 window.addGrowthPartner = async function() {
   const name = document.getElementById("gpNameInp").value.trim();
   const phone = document.getElementById("gpPhoneInp").value.trim();
