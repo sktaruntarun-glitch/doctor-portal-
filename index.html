@@ -673,6 +673,30 @@ body {
   <!-- Appointments List -->
   <div id="staffAppointmentsList"></div>
 </div>
+      <!-- F. ONBOARDING PARTNER DASHBOARD -->
+      <div id="partnerDashboard" class="hidden">
+        <div class="card" style="background:linear-gradient(135deg,#1e3a8a,#2563eb); color:#fff; border:none;">
+          <div style="font-size:12px; opacity:0.9;">Onboarding Partner Portal</div>
+          <h2 id="gpWelcomeName" style="margin:4px 0 2px; font-size:20px;">Partner</h2>
+          <div id="gpCodeBadge" style="font-size:12px; font-weight:700; background:rgba(255,255,255,0.2); display:inline-block; padding:3px 10px; border-radius:20px; margin-top:4px;">Code: —</div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+          <div class="card" style="margin:0; text-align:center;">
+            <div style="font-size:11px; color:#64748b; font-weight:700;">ONBOARDED DOCTORS</div>
+            <div id="gpTotalDocs" style="font-size:22px; font-weight:800; color:#0f172a; margin-top:4px;">0</div>
+          </div>
+          <div class="card" style="margin:0; text-align:center;">
+            <div style="font-size:11px; color:#64748b; font-weight:700;">TOTAL COMMISSION (₹2/BK)</div>
+            <div id="gpTotalEarned" style="font-size:22px; font-weight:800; color:#15803d; margin-top:4px;">₹0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0; font-size:14px;">My Onboarded Doctors & Bookings</h3>
+          <div id="gpDoctorsList" style="font-size:13px; color:#475569;">Loading...</div>
+        </div>
+      </div>
 
       <!-- E. ADMIN DASHBOARD -->
       <div id="adminDashboard" class="hidden">
@@ -1365,6 +1389,60 @@ window.submitDoctorSubscriptionUtr = async function() {
       }
       return true;
     };
+      window.loadPartnerDashboard = async function(userData) {
+        const dash = document.getElementById("partnerDashboard");
+        if (!dash) return;
+        const pCode = (userData.partnerCode || "").trim().toUpperCase();
+        document.getElementById("gpWelcomeName").textContent = userData.name || "Partner";
+        document.getElementById("gpCodeBadge").textContent = "Code: " + (pCode || "—");
+
+        const listEl = document.getElementById("gpDoctorsList");
+        listEl.innerHTML = "Loading your doctors & bookings...";
+
+        try {
+          // 1. Onboarded Doctors fetch karein
+          const docSnap = await getDocs(collection(db, "doctors"));
+          const myDocs = [];
+          docSnap.forEach(d => {
+            const data = d.data();
+            if ((data.onboardedByPartnerCode || "").toUpperCase() === pCode) {
+              myDocs.push({ id: d.id, ...data });
+            }
+          });
+          document.getElementById("gpTotalDocs").textContent = myDocs.length;
+
+          // 2. Bookings se commission (₹2/booking) calculate karein
+          const bkSnap = await getDocs(collection(db, "bookings"));
+          let totalEarned = 0;
+          const docBookings = {};
+          bkSnap.forEach(b => {
+            const bk = b.data();
+            if ((bk.onboardedByPartnerCode || "").toUpperCase() === pCode && bk.status !== "Rejected") {
+              const comm = Number(bk.partnerCommission ?? 2);
+              totalEarned += comm;
+              docBookings[bk.doctorId] = (docBookings[bk.doctorId] || 0) + 1;
+            }
+          });
+          document.getElementById("gpTotalEarned").textContent = "₹" + totalEarned;
+
+          if (myDocs.length === 0) {
+            listEl.innerHTML = `<p style="color:#64748b;">Abhi tak code <b>${pCode}</b> se koi doctor onboard nahi hua hai.</p>`;
+            return;
+          }
+
+          listEl.innerHTML = myDocs.map(docItem => {
+            const count = docBookings[docItem.id] || 0;
+            return `<div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; margin-bottom:8px; background:#f8fafc;">
+              <div style="font-weight:700; color:#0f172a;">${docItem.name || "Doctor"}</div>
+              <div style="font-size:12px; color:#475569;">${docItem.clinicName || ""} • ${docItem.city || ""}</div>
+              <div style="font-size:12px; font-weight:700; color:#15803d; margin-top:4px;">Bookings: ${count} • Commission: ₹${count * 2}</div>
+            </div>`;
+          }).join("");
+        } catch (err) {
+          console.error(err);
+          listEl.innerHTML = "<p style='color:#dc2626;'>Data load karne mein dikkat aayi.</p>";
+        }
+      };
 
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
@@ -1402,6 +1480,10 @@ window.submitDoctorSubscriptionUtr = async function() {
         showDashboardShell(d.name, "PATIENT", "patientDashboard");
         loadDoctors();
         loadPatientBookings();
+      } else if (d.role === "growth_partner") {
+          showDashboardShell(d.name, "PARTNER", "partnerDashboard");
+          if (window.loadPartnerDashboard) window.loadPartnerDashboard(d);
+
       } else if (d.role === "doctor") {
         window.currentDoctorId = user.uid;
         populateTimeDropdowns();
@@ -3783,6 +3865,77 @@ const defMed = hasTests ? Number(b.medicineAmount || testSum || b.fee || 0) : Nu
       `);
       win.document.close();
     };
+          // --- SECURE ONBOARDING PARTNER MANAGEMENT ---
+      window.createGrowthPartner = async function() {
+        const name = (document.getElementById("newPartnerName")?.value || "").trim();
+        const phone = (document.getElementById("newPartnerPhone")?.value || "").trim();
+        const code = (document.getElementById("newPartnerCode")?.value || "").trim().toUpperCase();
+        const email = (document.getElementById("newPartnerEmail")?.value || "").trim().toLowerCase();
+        const password = (document.getElementById("newPartnerPassword")?.value || "").trim();
+
+        if (!name || !phone || !code || !email || password.length < 6) {
+          alert("Please fill all fields. Password must be at least 6 characters.");
+          return;
+        }
+
+        try {
+          const secName = "gpCreatorApp";
+          const secApp = getApps().find(a => a.name === secName) || initializeApp(app.options, secName);
+          const secAuth = getAuth(secApp);
+          const cred = await createUserWithEmailAndPassword(secAuth, email, password);
+          const uid = cred.user.uid;
+          await signOut(secAuth);
+
+          await setDoc(doc(db, "users", uid), {
+            name, phone, email,
+            role: "growth_partner",
+            partnerCode: code,
+            createdAt: serverTimestamp()
+          });
+
+          await setDoc(doc(db, "growthPartners", uid), {
+            uid, name, phone, email, code,
+            commissionPerBooking: 2,
+            active: true,
+            createdAt: serverTimestamp()
+          });
+
+          alert(`Partner "${name}" (${code}) created successfully!`);
+          ["newPartnerName","newPartnerPhone","newPartnerCode","newPartnerEmail","newPartnerPassword"].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = "";
+          });
+          if (window.loadAdminPartners) window.loadAdminPartners();
+        } catch (err) {
+          console.error(err);
+          alert("Error creating partner: " + (err.message || err));
+        }
+      };
+
+      window.loadAdminPartners = async function() {
+        const box = document.getElementById("adminPartnersList");
+        if (!box) return;
+        box.innerHTML = "Loading partners...";
+        try {
+          const snap = await getDocs(collection(db, "growthPartners"));
+          if (snap.empty) {
+            box.innerHTML = "<p style='color:#64748b;'>No onboarding partners added yet.</p>";
+            return;
+          }
+          let html = "";
+          snap.forEach(d => {
+            const p = d.data();
+            html += `<div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; margin-bottom:8px; background:#f8fafc;">
+              <div style="font-weight:700; color:#0f172a;">${p.name || "Partner"} <span style="background:#dbeafe; color:#1e40af; padding:2px 6px; border-radius:4px; font-size:11px;">${p.code || ""}</span></div>
+              <div style="font-size:12px; color:#475569; margin-top:2px;">📞 ${p.phone || ""} • ✉️ ${p.email || ""}</div>
+            </div>`;
+          });
+          box.innerHTML = html;
+        } catch (e) {
+          box.innerHTML = "<p style='color:#dc2626;'>Failed to load partners.</p>";
+        }
+      };
+
 window.addGrowthPartner = async function() {
   const name = document.getElementById("gpNameInp").value.trim();
   const phone = document.getElementById("gpPhoneInp").value.trim();
