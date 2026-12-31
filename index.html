@@ -293,6 +293,8 @@ body {
           <input type="url" id="photoUrl" placeholder="Doctor Photo URL (Optional)" />
           <input type="text" id="regNumber" placeholder="Medical Registration Number *" />
           <input type="number" id="fee" placeholder="Consultation Fee (₹) *" />
+          <input type="text" id="partnerCode" placeholder="Partner / Executive Code (Optional, e.g. OBP-851)" style="text-transform:uppercase;" />
+
           <div style="font-size:11px; color:#0f766e; background:#f0fdfa; padding:7px 9px; border-radius:7px; border:1px solid #99f6e4; margin-bottom:8px;">
             Note: Upon Admin verification, a one-time password setup link will be sent directly to your registered Email ID.
           </div>
@@ -361,6 +363,21 @@ body {
         <div id="doctorPendingAlert" class="card hidden" style="background:#fffbeb; border:1px solid #f59e0b; color:#92400e; font-size:13px; font-weight:600;">
           ⏳ Your Doctor profile is currently pending Admin verification. Patients will see your clinic once approved.
         </div>
+        </div>
+
+<!-- Need Help / Onboarding Partner Call Support -->
+<div id="docNeedHelpBox" class="hidden" style="background:#eff6ff; border:1px solid #93c5fd; border-radius:10px; padding:10px 12px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+  <div style="font-size:12px; color:#1e3a8a;">
+    <b>Need Help?</b> <span id="docHelpPersonText">Contact Support</span>
+  </div>
+  <a id="docHelpCallBtn" href="#" style="background:#2563eb; color:#fff; text-decoration:none; padding:6px 12px; border-radius:6px; font-size:12px; font-weight:700;">
+    📞 Call Now
+  </a>
+</div>
+
+<!-- Subscription Status Banner & Renew Box -->
+<div id="docSubscriptionCard" ...
+
                 <!-- Subscription Status Banner & Renew Box -->
         <div id="docSubscriptionCard" class="card hidden" style="margin-bottom:12px; border:1px solid #cbd5e1; background:#f8fafc;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -1077,7 +1094,8 @@ const clinicCity = rawCity
           const photoUrl = document.getElementById("photoUrl").value.trim();
           const regNumber = document.getElementById("regNumber").value.trim();
           const fee = document.getElementById("fee").value.trim();
-          if (!specialization || !clinicName || !clinicAddress || !clinicCity || !regNumber || !fee) {
+          const partnerCode = (document.getElementById("partnerCode")?.value || "").trim().toUpperCase();
+ if (!specialization || !clinicName || !clinicAddress || !clinicCity || !regNumber || !fee) {
             return (msg.innerText = "Please fill in all required Doctor details.");
           }
 const trialExpiry = new Date();
@@ -1103,7 +1121,8 @@ const subscriptionExpiry = trialExpiry.toISOString().split("T")[0];
 maxReps: 2,
 hasReception: true,
 subscriptionExpiry: subscriptionExpiry,
-            createdAt: new Date().toISOString()
+          onboardedByPartnerCode: partnerCode || "",
+createdAt: new Date().toISOString()
           });
 
           msg.style.color = "#16a34a";
@@ -1119,7 +1138,37 @@ subscriptionExpiry: subscriptionExpiry,
       }
     };
     // 1. Render Doctor Subscription Status Banner
+    window.renderDoctorHelpBox = async function(docData) {
+  const box = document.getElementById("docNeedHelpBox");
+  const textEl = document.getElementById("docHelpPersonText");
+  const btn = document.getElementById("docHelpCallBtn");
+  if (!box || !textEl || !btn || !docData) return;
+
+  let helpName = "Admin Support";
+  let helpPhone = "9334537629";
+
+  const pCode = (docData.onboardedByPartnerCode || "").trim().toUpperCase();
+  if (pCode) {
+    try {
+      const q = query(collection(db, "growthPartners"), where("code", "==", pCode));
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        const p = snap.docs[0].data();
+        if (p.phone) {
+          helpName = `${p.name || "Onboarding Partner"} (${pCode})`;
+          helpPhone = p.phone;
+        }
+      }
+    } catch (e) {}
+  }
+
+  textEl.innerText = helpName;
+  btn.href = `tel:${helpPhone}`;
+  box.classList.remove("hidden");
+};
+
 window.renderDoctorSubscriptionCard = function(docData) {
+    window.renderDoctorHelpBox(docData);
   const card = document.getElementById("docSubscriptionCard");
   if (!card || !docData) return;
   card.classList.remove("hidden");
