@@ -2375,7 +2375,7 @@ return matchText && matchSpec && matchCity;
 
 
     async function checkFreeFollowup(patientId, doctorId, targetDateStr, validityDays, patName, patAge, patGender) {
-      if (!validityDays || validityDays <= 0) return { isFree: false, lastDate: "" };
+      if (!patientId || validityDays <= 0) return { isFree: false, lastDate: "" };
       const normName = (patName || "").trim().toLowerCase();
       const normAge = (patAge || "").trim();
       const normGender = (patGender || "").trim().toLowerCase();
@@ -2505,7 +2505,11 @@ selectedServicesTotal: selectedServicesTotal || 0,
       patientPhone: currentUserData.phone || "", patientAddress: patAddr,
       patientAge: patAge, patientGender: patGender, patientWeight: patWeight,
       medicalConditions: condList.join(", "), symptoms: patSymptoms,
-      date, timeSlot, status: "Pending Verification", ...soulData
+      date, timeSlot, status: "Pending Verification", ...soulData,
+                  onboardedByPartnerCode: (docData?.onboardedByPartnerCode || "").trim().toUpperCase(),
+            partnerCommission: (docData?.onboardedByPartnerCode ? 2 : 0),
+            netPlatformFee: (docData?.onboardedByPartnerCode ? 13 : 15),
+
     });
   });
 } catch (err) {
