@@ -5048,7 +5048,12 @@ ${(bk.selectedServices && bk.selectedServices.length) ? `<p style="font-size:11p
           child.classList.toggle("admin-section-hidden", currentGroup !== activeAdminTab);
         });
       }
-      window.switchAdminTab = function(tab) { activeAdminTab = tab; applyAdminLayout(); };
+      window.switchAdminTab = function(tab) {
+  activeAdminTab = tab;
+  applyAdminLayout();
+  if (tab === "partners" && window.loadAdminPartners) window.loadAdminPartners();
+};
+
       setInterval(applyAdminLayout, 500);
     })();
 
