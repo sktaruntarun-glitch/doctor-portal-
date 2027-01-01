@@ -728,6 +728,16 @@ body {
 
             <button type="button" class="btn-primary" onclick="window.createGrowthPartner()">+ Add Onboarding Partner</button>
           </div>
+          <!-- Search & Status Filter -->
+<div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+  <input type="text" id="partnerSearchInp" placeholder="Search name, mobile, code..." oninput="window.filterAdminPartners()" style="flex:1; min-width:160px; margin:0;" />
+  <select id="partnerStatusFilter" onchange="window.filterAdminPartners()" style="width:auto; min-width:110px; margin:0;">
+    <option value="ALL">All Status</option>
+    <option value="ACTIVE">Active</option>
+    <option value="HOLD">On Hold</option>
+  </select>
+</div>
+
           <div id="adminPartnersList" style="font-size:13px; color:#475569;">Loading partners...</div>
         </div>
 
@@ -3904,50 +3914,110 @@ const defMed = hasTests ? Number(b.medicineAmount || testSum || b.fee || 0) : Nu
         }
       };
 
-      window.loadAdminPartners = async function() {
-        const box = document.getElementById("adminPartnersList");
-        if (!box) return;
-        box.innerHTML = "Loading partners...";
-        try {
-          const snap = await getDocs(collection(db, "growthPartners"));
-          if (snap.empty) {
-            box.innerHTML = "<p style='color:#64748b;'>No onboarding partners added yet.</p>";
-            return;
-          }
-          let html = "";
-          snap.forEach(d => {
-            const p = d.data();
-            const uid = d.id;
-            const isActive = p.active !== false;
-            const safeName = (p.name || "Partner").replace(/'/g, "");
-            html += `<div style="border:1px solid ${isActive ? '#e2e8f0' : '#fcd34d'}; border-radius:8px; padding:10px; margin-bottom:8px; background:${isActive ? '#f8fafc' : '#fffbeb'};">
-              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-                <div>
-                  <div style="font-weight:700; color:#0f172a;">
-                    ${p.name || "Partner"}
-                    <span style="background:#dbeafe; color:#1e40af; padding:2px 6px; border-radius:4px; font-size:11px;">${p.code || ""}</span>
-                    ${!isActive ? `<span style="background:#fef3c7; color:#b45309; padding:2px 6px; border-radius:4px; font-size:10px; margin-left:4px;">ON HOLD</span>` : ""}
-                  </div>
-                  <div style="font-size:12px; color:#475569; margin-top:3px;">📞 ${p.phone || ""} • ✉️ ${p.email || ""}</div>
-                  <div style="font-size:12px; color:#0f766e; font-weight:600; margin-top:2px;">💳 UPI: ${p.upiId ? p.upiId : "<span style='color:#94a3b8;'>Not added</span>"}</div>
-                </div>
-                <div style="display:flex; gap:6px; flex-shrink:0;">
-                  <button type="button" onclick="window.toggleHoldPartner('${uid}', ${isActive}, '${safeName}')" style="background:${isActive ? '#fef3c7' : '#dcfce7'}; color:${isActive ? '#b45309' : '#15803d'}; border:1px solid ${isActive ? '#fcd34d' : '#86efac'}; border-radius:6px; padding:5px 8px; font-size:11px; font-weight:700; cursor:pointer;">
-                    ${isActive ? "Hold" : "Activate"}
-                  </button>
-                  <button type="button" onclick="window.removeGrowthPartner('${uid}', '${safeName}')" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:6px; padding:5px 8px; font-size:11px; font-weight:700; cursor:pointer;">
-                    Remove
-                  </button>
-                </div>
-              </div>
-            </div>`;
-          });
-          box.innerHTML = html;
-        } catch (e) {
-          box.innerHTML = "<p style='color:#dc2626;'>Failed to load partners.</p>";
-        }
-      };
+      window._allAdminPartners = [];
 
+window.loadAdminPartners = async function() {
+  const box = document.getElementById("adminPartnersList");
+  if (!box) return;
+  box.innerHTML = "Loading partners...";
+  try {
+    // 1. Saare partners fetch karein
+    const snap = await getDocs(collection(db, "growthPartners"));
+    if (snap.empty) {
+      window._allAdminPartners = [];
+      box.innerHTML = "<p style='color:#64748b;'>No onboarding partners added yet.</p>";
+      return;
+    }
+
+    // 2. Har partner code ke liye onboarded doctors count karein
+    const docCounts = {};
+    try {
+      const usersSnap = await getDocs(collection(db, "users"));
+      usersSnap.forEach(uDoc => {
+        const u = uDoc.data();
+        if (u.role === "doctor" && u.partnerCode) {
+          const codeKey = String(u.partnerCode).trim().toUpperCase();
+          docCounts[codeKey] = (docCounts[codeKey] || 0) + 1;
+        }
+      });
+    } catch (err) {
+      console.warn("Doctor count load issue:", err);
+    }
+
+    // 3. Partners list ko memory mein save karein (fast search ke liye)
+    window._allAdminPartners = [];
+    snap.forEach(d => {
+      const p = d.data();
+      const codeKey = String(p.code || "").trim().toUpperCase();
+      window._allAdminPartners.push({
+        uid: d.id,
+        ...p,
+        onboardedCount: docCounts[codeKey] || 0
+      });
+    });
+
+    // 4. Filter aur render call karein
+    window.filterAdminPartners();
+  } catch (e) {
+    box.innerHTML = "<p style='color:#dc2626;'>Failed to load partners.</p>";
+  }
+};
+
+window.filterAdminPartners = function() {
+  const box = document.getElementById("adminPartnersList");
+  if (!box) return;
+
+  const q = (document.getElementById("partnerSearchInp")?.value || "").trim().toLowerCase();
+  const status = document.getElementById("partnerStatusFilter")?.value || "ALL";
+
+  const filtered = (window._allAdminPartners || []).filter(p => {
+    const isActive = p.active !== false;
+    if (status === "ACTIVE" && !isActive) return false;
+    if (status === "HOLD" && isActive) return false;
+    if (!q) return true;
+    const hay = `${p.name || ""} ${p.phone || ""} ${p.code || ""} ${p.email || ""}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (filtered.length === 0) {
+    box.innerHTML = "<p style='color:#64748b;'>No matching partners found.</p>";
+    return;
+  }
+
+  let html = "";
+  filtered.forEach(p => {
+    const uid = p.uid;
+    const isActive = p.active !== false;
+    const safeName = (p.name || "Partner").replace(/'/g, "");
+    html += `<div style="border:1px solid ${isActive ? '#e2e8f0' : '#fcd34d'}; border-radius:8px; padding:10px; margin-bottom:8px; background:${isActive ? '#f8fafc' : '#fffbeb'};">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+        <div>
+          <div style="font-weight:700; color:#0f172a;">
+            ${p.name || "Partner"}
+            <span style="background:#dbeafe; color:#1e40af; padding:2px 6px; border-radius:4px; font-size:11px;">${p.code || ""}</span>
+            ${!isActive ? `<span style="background:#fef3c7; color:#b45309; padding:2px 6px; border-radius:4px; font-size:10px; margin-left:4px;">ON HOLD</span>` : ""}
+          </div>
+          <div style="font-size:12px; color:#475569; margin-top:3px;">📞 ${p.phone || ""} • ✉️ ${p.email || ""}</div>
+          <div style="font-size:12px; color:#0f766e; font-weight:600; margin-top:2px;">💳 UPI: ${p.upiId ? p.upiId : "<span style='color:#94a3b8;'>Not added</span>"}</div>
+          <div style="margin-top:5px;">
+            <span style="background:#e0e7ff; color:#3730a3; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:700;">
+              🩺 Doctors Onboarded: ${p.onboardedCount}
+            </span>
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; flex-shrink:0;">
+          <button type="button" onclick="window.toggleHoldPartner('${uid}', ${isActive}, '${safeName}')" style="background:${isActive ? '#fef3c7' : '#dcfce7'}; color:${isActive ? '#b45309' : '#15803d'}; border:1px solid ${isActive ? '#fcd34d' : '#86efac'}; border-radius:6px; padding:5px 8px; font-size:11px; font-weight:700; cursor:pointer;">
+            ${isActive ? "Hold" : "Activate"}
+          </button>
+          <button type="button" onclick="window.removeGrowthPartner('${uid}', '${safeName}')" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:6px; padding:5px 8px; font-size:11px; font-weight:700; cursor:pointer;">
+            Remove
+          </button>
+        </div>
+      </div>
+    </div>`;
+  });
+  box.innerHTML = html;
+};
       window.toggleHoldPartner = async function(uid, currentlyActive, name) {
         const nextStatus = !currentlyActive;
         const msg = nextStatus
