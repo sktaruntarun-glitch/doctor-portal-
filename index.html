@@ -2595,9 +2595,9 @@ selectedServicesTotal: selectedServicesTotal || 0,
       patientAge: patAge, patientGender: patGender, patientWeight: patWeight,
       medicalConditions: condList.join(", "), symptoms: patSymptoms,
       date, timeSlot, status: "Pending Verification", ...soulData,
-                  onboardedByPartnerCode: (docData?.onboardedByPartnerCode || "").trim().toUpperCase(),
-            partnerCommission: (docData?.onboardedByPartnerCode ? 2 : 0),
-            netPlatformFee: (docData?.onboardedByPartnerCode ? 13 : 15),
+                  onboardedByPartnerCode: (docInfo?.onboardedByPartnerCode || "").trim().toUpperCase(),
+            partnerCommission: (docInfo?.onboardedByPartnerCode ? 2 : 0),
+            netPlatformFee: (docInfo?.onboardedByPartnerCode ? 13 : 15),
 
     });
   });
